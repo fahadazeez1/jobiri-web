@@ -1,0 +1,45 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.page-head { margin-bottom: 4px; }
+
+.flow nz-select { width: 230px; }
+.more { display: flex; gap: 22px; margin-top: 14px; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; }
+.three { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+
+.meetings, .todo { padding: 0; list-style: none; }
+
+.meetings li, .todo li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:first-child { padding-top: 0; }
+  &:last-child { padding-bottom: 0; border-bottom: 0; }
+  > div { flex: 1; min-width: 0; }
+  > div span { display: block; color: var(--ink-soft); font-size: 13px; line-height: 1.35; }
+}
+
+.meetings a { color: var(--ink); font-weight: 600; }
+.time { width: 44px; font-weight: 600; }
+.todo nz-icon { color: var(--review); font-size: 15px; }
+.todo strong { display: block; font-weight: 600; line-height: 1.35; }
+
+.job { display: flex; align-items: center; gap: 12px; }
+.job a, .job span { display: block; }
+.job a { color: var(--ink); font-weight: 600; }
+.job div > span { color: var(--ink-soft); font-size: 13px; }
+
+@media (max-width: 1180px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two, .three { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .flow nz-select { width: 100%; }
+  .tiles { gap: 10px; }
+  .meetings .chip { display: none; }
+}

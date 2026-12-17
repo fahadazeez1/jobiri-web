@@ -1,0 +1,25 @@
+<header>
+  <div class="bar">
+    <a [routerLink]="['/apply', jobId()]">
+      <strong>{{ organisation }}</strong>
+      @if (job(); as current) {
+        <span>{{ current.title }}</span>
+      }
+    </a>
+    @if (!applying()) {
+      <a routerLink="/jobs">All open jobs</a>
+    } @else {
+      <span class="powered">Hiring with Jobiri</span>
+    }
+  </div>
+  @if (applying()) {
+    <ol aria-label="Application progress">
+      @for (step of steps(); track step.label) {
+        <li [class.done]="step.done" [class.failed]="step.failed" [class.current]="step.current" [attr.aria-current]="step.current ? 'step' : null">{{ step.label }}</li>
+      }
+    </ol>
+  }
+</header>
+<main>
+  <router-outlet />
+</main>

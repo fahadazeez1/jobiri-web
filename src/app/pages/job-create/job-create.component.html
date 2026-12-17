@@ -1,0 +1,94 @@
+<div class="page-head">
+  <div>
+    <h1>Post a job</h1>
+    <p>Next, you will choose the hiring steps. Nothing is public until you publish.</p>
+  </div>
+  <button nz-button (click)="fillSample()">Fill with a sample job</button>
+</div>
+
+<form class="panel" nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="form-grid">
+    <nz-form-item class="wide">
+      <nz-form-label nzFor="title">Job title</nz-form-label>
+      <nz-form-control nzErrorTip="Enter a job title">
+        <input nz-input id="title" formControlName="title" placeholder="Java Developer" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="department">Department</nz-form-label>
+      <nz-form-control nzErrorTip="Choose a department">
+        <nz-select nzId="department" formControlName="department" [nzOptions]="departments" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="location">Location</nz-form-label>
+      <nz-form-control nzErrorTip="Enter a city">
+        <input nz-input id="location" formControlName="location" placeholder="Bengaluru" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="workMode">Work mode</nz-form-label>
+      <nz-form-control>
+        <nz-select nzId="workMode" formControlName="workMode" [nzOptions]="workModes" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="employmentType">Employment type</nz-form-label>
+      <nz-form-control>
+        <nz-select nzId="employmentType" formControlName="employmentType" [nzOptions]="employmentTypes" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="experience">Experience</nz-form-label>
+      <nz-form-control>
+        <nz-select nzId="experience" formControlName="experience" [nzOptions]="experienceLevels" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="salary">Salary range (optional)</nz-form-label>
+      <nz-form-control>
+        <input nz-input id="salary" formControlName="salary" placeholder="₹10–16 lakh a year" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="openings">How many people do you need?</nz-form-label>
+      <nz-form-control nzErrorTip="Enter a number">
+        <nz-input-number nzId="openings" formControlName="openings" [nzMin]="1" [nzMax]="99" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label nzFor="perks">Perks (optional)</nz-form-label>
+      <nz-form-control>
+        <nz-select nzId="perks" nzMode="multiple" formControlName="perks" nzPlaceHolder="Choose perks" [nzOptions]="perks" [nzMaxTagCount]="maxTagCount" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item class="wide">
+      <nz-form-label nzFor="skills">Skills</nz-form-label>
+      <nz-form-control nzErrorTip="Choose at least one skill" nzExtra="Used to match resumes and suggest interview questions">
+        <nz-select nzId="skills" nzMode="multiple" formControlName="skills" nzPlaceHolder="Choose skills" [nzOptions]="skills" [nzMaxTagCount]="maxTagCount" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item class="wide">
+      <nz-form-label nzFor="description">Job description</nz-form-label>
+      <nz-form-control nzErrorTip="Write at least 40 characters">
+        <textarea nz-input id="description" formControlName="description" rows="5" placeholder="What will this person do, and with whom?"></textarea>
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item class="wide">
+      <nz-form-label nzFor="requirements">Requirements</nz-form-label>
+      <nz-form-control nzErrorTip="Add at least one requirement" nzExtra="One per line">
+        <textarea nz-input id="requirements" formControlName="requirements" rows="4"></textarea>
+      </nz-form-control>
+    </nz-form-item>
+  </div>
+  <div class="actions end">
+    <a nz-button routerLink="/admin/jobs">Cancel</a>
+    <button nz-button nzType="primary" type="submit" [disabled]="loading()">
+      @if (loading()) {
+        <app-dot-loader />
+      } @else {
+        Save and choose steps
+      }
+    </button>
+  </div>
+</form>

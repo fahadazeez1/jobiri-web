@@ -1,0 +1,41 @@
+@for (row of rows(); track row.question.id) {
+  <div class="field" [class.bad]="row.missing" role="group" [attr.aria-labelledby]="row.fieldId + '-label'">
+    <label [id]="row.fieldId + '-label'" [for]="row.fieldId">
+      {{ row.question.label || 'Untitled question' }}
+      @if (!row.question.required) {
+        <small>Optional</small>
+      }
+    </label>
+    @switch (row.question.type) {
+      @case ('short-text') {
+        <input nz-input nzSize="large" [id]="row.fieldId" [ngModel]="row.value" (ngModelChange)="set(row.question.id, $event)" />
+      }
+      @case ('long-text') {
+        <textarea nz-input rows="4" [id]="row.fieldId" [ngModel]="row.value" (ngModelChange)="set(row.question.id, $event)"></textarea>
+      }
+      @case ('number') {
+        <nz-input-number nzSize="large" [nzId]="row.fieldId" [nzMin]="0" [ngModel]="row.number" (ngModelChange)="set(row.question.id, $event)" />
+      }
+      @case ('date') {
+        <input nz-input nzSize="large" type="date" class="date" [id]="row.fieldId" [ngModel]="row.value" (ngModelChange)="set(row.question.id, $event)" />
+      }
+      @case ('multi-choice') {
+        <div class="choices">
+          @for (choice of row.choices; track $index) {
+            <label [class.chosen]="choice.chosen"><input type="checkbox" [checked]="choice.chosen" (change)="toggle(row.question.id, choice.name)" />{{ choice.name || 'Empty option' }}</label>
+          }
+        </div>
+      }
+      @default {
+        <div class="choices">
+          @for (choice of row.choices; track $index) {
+            <label [class.chosen]="choice.chosen"><input type="radio" [name]="row.fieldId" [checked]="choice.chosen" (change)="set(row.question.id, choice.name)" />{{ choice.name || 'Empty option' }}</label>
+          }
+        </div>
+      }
+    }
+    @if (row.missing) {
+      <p role="alert">Please answer this question</p>
+    }
+  </div>
+}

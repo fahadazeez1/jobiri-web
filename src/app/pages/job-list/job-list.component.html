@@ -1,0 +1,81 @@
+<div class="page-head">
+  <div>
+    <h1>Jobs</h1>
+    <p>Each job has its own link, hiring steps and pass marks.</p>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="tabs" role="group" aria-label="Job status">
+    @for (tab of tabs(); track tab.value) {
+      <button type="button" [class.on]="status() === tab.value" [attr.aria-pressed]="status() === tab.value" (click)="status.set(tab.value)">{{ tab.label }} <span class="num">{{ tab.count }}</span></button>
+    }
+  </div>
+  <input nz-input type="search" [(ngModel)]="search" placeholder="Search jobs" aria-label="Search jobs" />
+</div>
+
+<ul class="jobs">
+  @for (row of rows(); track row.job.id) {
+    <li class="panel">
+      <div class="top">
+        <app-job-icon [department]="row.job.department" [size]="50" />
+        <div class="about">
+          <h2><a routerLink="/admin/pipeline" [queryParams]="{ job: row.job.id }">{{ row.job.title }}</a></h2>
+          <p class="muted">{{ row.job.department }}, {{ row.job.location }}, {{ row.job.workMode }}</p>
+        </div>
+        <span class="chip" [class.good]="row.job.status === 'live'" [class.hot]="row.job.status === 'draft'">{{ row.statusLabel }}</span>
+        <button nz-button nzType="text" nz-dropdown nzTrigger="click" nzPlacement="bottomRight" [nzDropdownMenu]="menu" [attr.aria-label]="'More for ' + row.job.title"><nz-icon nzType="more" /></button>
+        <nz-dropdown-menu #menu="nzDropdownMenu">
+          <ul nz-menu>
+            <li nz-menu-item><a [routerLink]="['/admin/jobs', row.job.id, 'flow']">Hiring flow</a></li>
+            @if (row.hasTest) {
+              <li nz-menu-item><a [routerLink]="['/admin/jobs', row.job.id, 'assessment']">Test questions</a></li>
+            }
+            @if (row.hasInterview) {
+              <li nz-menu-item><a [routerLink]="['/admin/jobs', row.job.id, 'interview']">AI interview script</a></li>
+            }
+            <li nz-menu-item><a [routerLink]="['/apply', row.job.id]" target="_blank">View as candidate</a></li>
+            @if (row.job.status === 'live') {
+              <li nz-menu-item nzDanger (click)="setStatus(row.job, 'closed')">Close this job</li>
+            } @else if (row.job.status === 'closed') {
+              <li nz-menu-item (click)="setStatus(row.job, 'live')">Open again</li>
+            }
+          </ul>
+        </nz-dropdown-menu>
+      </div>
+
+      <dl>
+        @for (stage of row.stages; track stage.label) {
+          <div><dt>{{ stage.label }}</dt><dd class="num">{{ stage.count }}</dd></div>
+        }
+      </dl>
+
+      <ul class="facts">
+        <li><nz-icon nzType="wallet" />{{ row.job.salary }}</li>
+        <li><nz-icon nzType="team" />{{ row.job.openings }} to hire</li>
+        <li><nz-icon nzType="clock-circle" />{{ row.timing }}</li>
+      </ul>
+
+      <div class="actions">
+        @if (row.job.status === 'draft') {
+          <a nz-button nzType="primary" [routerLink]="['/admin/jobs', row.job.id, 'flow']">Finish and publish</a>
+        } @else {
+          <a nz-button nzType="primary" routerLink="/admin/pipeline" [queryParams]="{ job: row.job.id }"><nz-icon nzType="project" />Pipeline</a>
+          <a nz-button routerLink="/admin/candidates" [queryParams]="{ job: row.job.id }">Candidates</a>
+        }
+        @if (row.job.status === 'live') {
+          <button nz-button (click)="sharing.set(row.job)"><nz-icon nzType="share-alt" />Share link</button>
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="panel empty-state"><nz-icon nzType="file-search" /><h2>No jobs match</h2><p>Try another word or status.</p></li>
+  }
+</ul>
+
+<div class="demo-bar">
+  Prototype: your changes are saved in this browser only.
+  <button nz-button nzSize="small" nz-popconfirm nzPopconfirmTitle="Delete the jobs, questions and candidates you added?" nzOkText="Reset" (nzOnConfirm)="reset()">Reset demo data</button>
+</div>
+
+<app-share-job [(job)]="sharing" />

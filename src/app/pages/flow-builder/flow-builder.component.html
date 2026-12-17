@@ -1,0 +1,146 @@
+<!-- preventDefault on a label stops it clicking the dropdown a second time, which would close it. -->
+@if (job(); as current) {
+  <div class="page-head">
+    <div>
+      <h1>Hiring flow</h1>
+      <p>{{ current.title }}. Candidates move to the next step only when they reach the pass mark.</p>
+    </div>
+    <div class="actions">
+      <a nz-button [routerLink]="['/apply', current.id]" target="_blank" (click)="keep()"><nz-icon nzType="eye" />View as candidate</a>
+      <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+        @if (saving()) {
+          <app-dot-loader />
+        } @else {
+          {{ current.status === 'draft' ? 'Publish job' : 'Save changes' }}
+        }
+      </button>
+    </div>
+  </div>
+
+  <ol class="overview" aria-label="Steps in this flow">
+    @for (step of steps(); track step.id; let index = $index) {
+      <li [class]="kindOf().get(step.id)?.tone" [class.off]="nextRules().get(step.id)?.skipped"><b>{{ index + 1 }}</b>{{ step.name }}</li>
+    }
+    <li class="last"><nz-icon nzType="star" />Shortlist</li>
+  </ol>
+
+  <div class="builder">
+    <ol class="steps">
+      <li class="fixed">
+        <span class="mark"><nz-icon nzType="link" /></span>
+        <div><strong>Opens your link</strong><span class="muted">Verifies email or phone, so each person gets one attempt</span></div>
+      </li>
+      @for (step of steps(); track step.id; let index = $index) {
+        <li [class]="kindOf().get(step.id)?.tone">
+          <span class="mark number">{{ index + 1 }}</span>
+          <section class="card" [attr.aria-label]="'Step ' + (index + 1) + ', ' + step.name">
+            <header>
+              <nz-icon [nzType]="kindOf().get(step.id)?.icon ?? 'form'" />
+              <strong>{{ kindOf().get(step.id)?.name }}</strong>
+              <span>{{ descriptions().get(step.id) }}</span>
+              <div class="order">
+                <button nz-button nzType="text" nzSize="small" aria-label="Move up" [disabled]="$first" (click)="move(index, -1)"><nz-icon nzType="arrow-up" /></button>
+                <button nz-button nzType="text" nzSize="small" aria-label="Move down" [disabled]="$last" (click)="move(index, 1)"><nz-icon nzType="arrow-down" /></button>
+                <button nz-button nzType="text" nzSize="small" nzDanger aria-label="Remove step" (click)="remove(index)"><nz-icon nzType="delete" /></button>
+              </div>
+            </header>
+            <div class="fields">
+              <label>
+                <span>Step name</span>
+                <input nz-input [ngModel]="step.name" (ngModelChange)="edit(index, { name: $event })" />
+              </label>
+              @if (step.type === 'form') {
+                <div class="pass"><span>To pass</span><p>Every must-have answer</p></div>
+              } @else {
+                <label class="pass">
+                  <span>Pass mark</span>
+                  <nz-input-number [ngModel]="step.passMark" (ngModelChange)="edit(index, { passMark: $event ?? 0 })" [nzMin]="0" [nzMax]="maxScore" [nzStep]="0.5" />
+                  out of {{ maxScore }}
+                </label>
+              }
+              @if (links().get(step.id); as link) {
+                <a [class.missing]="link.missing" [routerLink]="['/admin/jobs', current.id, link.path]" (click)="keep()">{{ link.text }}</a>
+              }
+            </div>
+          </section>
+          @if (nextRules().get(step.id); as next) {
+            <span class="mark arrow"><nz-icon nzType="arrow-down" /></span>
+            <div class="next">
+              <h3>After {{ step.name }}</h3>
+              @if (next.skipped) {
+                <p class="skipped"><nz-icon nzType="warning" /> No step leads here, so candidates skip it.</p>
+              }
+              @if (next.isHuman && humanTooEarly()) {
+                <p class="skipped"><nz-icon nzType="warning" /> Move this below the steps candidates take by themselves.</p>
+              }
+              @if (next.isHuman) {
+                <p class="muted small">Your team runs this interview, so you move people on yourself afterwards.</p>
+              } @else {
+                <div class="choices">
+                  <label (click)="$event.preventDefault()">
+                    <span>{{ next.passText }}, go to</span>
+                    <nz-select [ngModel]="next.target" (ngModelChange)="setTarget(index, $event)" [nzOptions]="next.options" />
+                  </label>
+                  @if (next.sendsLink) {
+                    <label (click)="$event.preventDefault()">
+                      <span>Send the message and link</span>
+                      <nz-select [ngModel]="next.rule.when" (ngModelChange)="setWhen(index, $event)" [nzOptions]="sendOptions" />
+                    </label>
+                    @if (next.rule.when === 'after') {
+                      <div class="time">
+                        <nz-input-number [ngModel]="next.rule.amount" (ngModelChange)="editNext(index, { amount: $event ?? 1 })" [nzMin]="1" [nzMax]="60" [nzPrecision]="0" aria-label="How long to wait" />
+                        <nz-select [ngModel]="next.rule.unit" (ngModelChange)="editNext(index, { unit: $event })" [nzOptions]="units" aria-label="Minutes, hours or days" />
+                      </div>
+                    }
+                    @if (next.rule.when === 'at') {
+                      <div class="time">
+                        <nz-input-number [ngModel]="next.rule.amount" (ngModelChange)="editNext(index, { amount: $event ?? 1 })" [nzMin]="1" [nzMax]="30" [nzPrecision]="0" aria-label="Days later" />
+                        {{ next.rule.amount === 1 ? 'day later at' : 'days later at' }}
+                        <input nz-input type="time" [ngModel]="next.rule.time" (ngModelChange)="editNext(index, { time: $event || '09:00' })" aria-label="Time of day" />
+                      </div>
+                    }
+                  }
+                </div>
+                @if (next.toHuman) {
+                  <p class="muted small">Nothing is sent by itself. You pick a time with "Schedule interview" in their report.</p>
+                } @else {
+                  <p class="muted small">{{ next.example }}</p>
+                }
+              }
+            </div>
+          }
+        </li>
+      }
+      <li class="fixed end">
+        <span class="mark"><nz-icon nzType="star" /></span>
+        <div>
+          <strong>Shortlist</strong>
+          <label class="muted">
+            Recommend the top
+            <nz-input-number [(ngModel)]="shortlistSize" [nzMin]="1" [nzMax]="20" nzSize="small" />
+            candidates to me
+          </label>
+        </div>
+      </li>
+    </ol>
+
+    <aside class="panel">
+      <h2>Add a step</h2>
+      @for (template of templates; track template.type) {
+        <button type="button" [disabled]="used().has(template.type)" (click)="add(template)">
+          <nz-icon [nzType]="template.icon" [class]="template.tone" />
+          <span><strong>{{ template.name }}</strong><small>{{ used().has(template.type) ? 'Already in this flow' : template.description }}</small></span>
+          <nz-icon nzType="plus" />
+        </button>
+      }
+      <p class="small muted">Below the pass mark, the next step never opens. Only you can make an exception, from the person's report.</p>
+    </aside>
+  </div>
+} @else {
+  <section class="panel">
+    <h1>This job doesn't exist</h1>
+    <p class="muted">The link may be wrong, or the demo data was reset.</p>
+    <a routerLink="/admin/jobs">Back to jobs</a>
+  </section>
+}
+<app-share-job [(job)]="sharing" />

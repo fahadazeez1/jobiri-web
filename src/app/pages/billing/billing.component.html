@@ -1,0 +1,67 @@
+<div class="page-head">
+  <div>
+    <h1>Plan and billing</h1>
+    <p>Only companies pay. Applying is always free for candidates.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Used this month</h2>
+  <ul class="usage">
+    @for (item of usage(); track item.label) {
+      <li>
+        <span>{{ item.label }}</span>
+        <strong class="num">{{ item.used }} <small>of {{ item.limit ?? 'unlimited' }}</small></strong>
+        <div class="track"><span [style.width.%]="item.percent"></span></div>
+      </li>
+    }
+  </ul>
+</section>
+
+<section class="plans">
+  @for (plan of plans; track plan.id) {
+    <article class="panel" [class.current]="plan.id === currentPlan()">
+      <h2>{{ plan.name }}</h2>
+      <p class="muted">{{ plan.summary }}</p>
+      <p class="price"><strong class="num">{{ plan.price | currency: 'INR' : 'symbol' : '1.0-0' }}</strong> a month</p>
+      <ul>
+        @for (feature of plan.features; track feature) {
+          <li><nz-icon nzType="check" />{{ feature }}</li>
+        }
+      </ul>
+      @if (plan.id === currentPlan()) {
+        <button nz-button nzBlock disabled>Your plan</button>
+      } @else {
+        <button nz-button nzType="primary" nzBlock [disabled]="changing() !== null" (click)="choose(plan)">
+          @if (changing() === plan.id) {
+            <app-dot-loader />
+          } @else {
+            Switch to {{ plan.name }}
+          }
+        </button>
+      }
+    </article>
+  }
+</section>
+
+<section class="panel">
+  <h2>Invoices</h2>
+  <nz-table #table [nzData]="invoices" [nzShowPagination]="false" nzSize="middle" [nzScroll]="{ x: '520px' }">
+    <thead>
+      <tr><th>Invoice</th><th>Date</th><th>Plan</th><th nzAlign="right">Amount</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      @for (invoice of table.data; track invoice.id) {
+        <tr>
+          <td>{{ invoice.id }}</td>
+          <td>{{ invoice.date | date: 'd MMM y' }}</td>
+          <td>{{ invoice.plan }}</td>
+          <td nzAlign="right" class="num">{{ invoice.amount | currency: 'INR' : 'symbol' : '1.0-0' }}</td>
+          <td>{{ invoice.status }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</section>
+
+<p class="demo-bar">Prototype: prices are examples, and no payment gateway is connected.</p>

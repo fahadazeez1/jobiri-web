@@ -1,0 +1,61 @@
+<div class="page-head">
+  <div>
+    <h1>Resume match</h1>
+    <p>{{ job()?.title }}. Choose what a good resume should show. People below the pass mark don't go to the next step.</p>
+  </div>
+  <div class="actions">
+    <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
+    <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-dot-loader />
+      } @else {
+        Save resume match
+      }
+    </button>
+  </div>
+</div>
+
+<!-- preventDefault on a label stops it clicking the dropdown a second time, which would close it. -->
+<div class="builder">
+  <section class="panel">
+    <label (click)="$event.preventDefault()">
+      <span>Main skills</span>
+      <nz-select nzMode="tags" [nzMaxTagCount]="maxTagCount" [ngModel]="setup().mainSkills" (ngModelChange)="setMain($event)" [nzOptions]="mainOptions()" nzPlaceHolder="Choose skills, or type your own" />
+      <small>These count the most. All of them give full marks here.</small>
+    </label>
+    <label (click)="$event.preventDefault()">
+      <span>Good to have</span>
+      <nz-select nzMode="tags" [nzMaxTagCount]="maxTagCount" [ngModel]="setup().goodSkills" (ngModelChange)="setGood($event)" [nzOptions]="goodOptions()" nzPlaceHolder="Optional" />
+    </label>
+    <label>
+      <span>Years of experience, at least</span>
+      <nz-input-number [ngModel]="setup().minYears" (ngModelChange)="setYears($event)" [nzMin]="0" [nzMax]="40" />
+      <small>Use 0 if experience doesn't matter.</small>
+    </label>
+
+    <h2>How the score is made</h2>
+    <ul class="shares">
+      @for (share of shares(); track share.label) {
+        <li><span>{{ share.label }}</span><i><b [style.width.%]="share.percent"></b></i><strong class="num">{{ share.percent }}%</strong></li>
+      } @empty {
+        <li class="muted">Add a skill to see this.</li>
+      }
+    </ul>
+    <p class="small muted">Only skills and years are scored. Name, age, gender, photo and college are never used. You can still make an exception from the person's report.</p>
+  </section>
+
+  <aside class="panel">
+    <h2>Try a resume</h2>
+    <div class="actions">
+      <button nz-button nzSize="small" (click)="trySample(true)">Good match</button>
+      <button nz-button nzSize="small" (click)="trySample(false)">Weak match</button>
+    </div>
+    <textarea nz-input rows="9" [attr.maxlength]="maxText" [ngModel]="tryText()" (ngModelChange)="tryText.set($event)" placeholder="Paste the text of a resume" aria-label="Resume text to try"></textarea>
+    @if (tryReport(); as tried) {
+      <p class="verdict" [class.passed]="tried.passed" role="status">
+        <strong class="num">{{ tried.report.score }} out of 10.</strong> {{ tried.passed ? 'Goes to the next step.' : 'Stops here.' }} The pass mark is {{ passMark() }}.
+      </p>
+      <app-resume-result [report]="tried.report" />
+    }
+  </aside>
+</div>

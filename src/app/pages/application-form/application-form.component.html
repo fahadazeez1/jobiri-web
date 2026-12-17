@@ -1,0 +1,85 @@
+@if (!draft().candidateId) {
+  <section class="panel">
+    <h1>Take the test first</h1>
+    <p class="muted">This form opens after you pass the assessment.</p>
+    <a nz-button nzType="primary" nzSize="large" [routerLink]="['/apply', jobId(), 'verify']">Start from the beginning</a>
+  </section>
+} @else {
+  <section class="panel">
+    <h1>Your details</h1>
+    <p class="muted">Applying as {{ draft().name }}, {{ draft().email }}.</p>
+    <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <nz-form-item class="wide">
+          <nz-form-label nzFor="currentRole">Current role</nz-form-label>
+          <nz-form-control nzErrorTip="Enter your role, or write Fresher">
+            <input nz-input id="currentRole" formControlName="currentRole" placeholder="Java Developer at CloudNest" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="city">City</nz-form-label>
+          <nz-form-control nzErrorTip="Enter your city">
+            <input nz-input id="city" formControlName="city" autocomplete="address-level2" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="experienceYears">Years of experience</nz-form-label>
+          <nz-form-control nzErrorTip="Enter a number">
+            <nz-input-number nzId="experienceYears" formControlName="experienceYears" [nzMin]="0" [nzMax]="50" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="noticePeriod">Notice period</nz-form-label>
+          <nz-form-control>
+            <nz-select nzId="noticePeriod" formControlName="noticePeriod" [nzOptions]="noticePeriods" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="expectedCtc">Expected salary (₹ lakh a year)</nz-form-label>
+          <nz-form-control nzErrorTip="Enter an amount, such as 8.5">
+            <nz-input-number nzId="expectedCtc" formControlName="expectedCtc" [nzMin]="0" [nzMax]="200" [nzStep]="0.5" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item class="wide">
+          <nz-form-label nzFor="skills">Skills</nz-form-label>
+          <nz-form-control nzErrorTip="Choose at least one skill">
+            <nz-select nzId="skills" nzMode="multiple" formControlName="skills" nzPlaceHolder="Choose skills" [nzOptions]="skills" [nzMaxTagCount]="maxTagCount" />
+          </nz-form-control>
+        </nz-form-item>
+      </div>
+
+      @if (resumeReport) {
+        <p class="muted">We already have your resume. Check that the skills and years above are right.</p>
+      } @else {
+        <label class="resume" [class.bad]="resumeError()">
+          <nz-icon [nzType]="form.controls.resume.value ? 'file-done' : 'upload'" />
+          <span>
+            <strong>{{ form.controls.resume.value || 'Add your resume' }}</strong>
+            <small>{{ form.controls.resume.value ? 'Click to replace it' : 'PDF, up to ' + maxResumeMb + ' MB' }}</small>
+          </span>
+          <input type="file" accept="application/pdf" (change)="onFile($event)" />
+        </label>
+        @if (resumeError()) {
+          <p class="error" role="alert">{{ resumeError() }}</p>
+        }
+      }
+
+      <nz-form-item class="consent">
+        <nz-form-control nzErrorTip="We need your agreement to continue">
+          <label nz-checkbox formControlName="consent">
+            I agree that an AI will interview me, that the interview is recorded, and that the hiring team can see the recording and scores.
+          </label>
+        </nz-form-control>
+      </nz-form-item>
+
+      <button nz-button nzType="primary" nzSize="large" type="submit" [disabled]="loading()">
+        @if (loading()) {
+          <app-dot-loader />
+        } @else {
+          {{ hasInterview() ? 'Continue to the interview' : 'Send my application' }}
+        }
+      </button>
+    </form>
+    <div class="demo-bar">Prototype: files stay on your computer. <button nz-button nzSize="small" (click)="fillSample()">Fill with sample details</button></div>
+  </section>
+}

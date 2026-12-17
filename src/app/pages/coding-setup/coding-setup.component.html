@@ -1,0 +1,103 @@
+<div class="page-head">
+  <div>
+    <h1>Coding questions</h1>
+    <p>{{ job()?.title }}. Write what to build, the answer you expect, and the tests that check it.</p>
+  </div>
+  <div class="actions">
+    <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
+    <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-dot-loader />
+      } @else {
+        Save questions
+      }
+    </button>
+  </div>
+</div>
+
+<section class="panel numbers">
+  <div><span>Questions</span><strong class="num">{{ setup().questions.length }}</strong></div>
+  <div><span>Total marks</span><strong class="num">{{ totalMarks() }}</strong></div>
+  <div><span>To pass</span><strong class="num">{{ passMark() }} <small>out of 10</small></strong></div>
+  <label>
+    <span>Time limit</span>
+    <span><nz-input-number [ngModel]="setup().minutes" (ngModelChange)="setMinutes($event)" [nzMin]="1" [nzMax]="180" /> minutes</span>
+  </label>
+  <div class="paste">
+    <label nz-checkbox [ngModel]="setup().blockPaste" (ngModelChange)="setBlockPaste($event)">Block pasting</label>
+    <span>Copying, pasting and leaving the tab are always recorded, and you see them in the report.</span>
+  </div>
+</section>
+<p class="muted small note">This prototype runs JavaScript only. Java, Python and other languages need the real product's server.</p>
+
+<ol>
+  @for (row of rows(); track row.question.id; let index = $index) {
+    <li class="panel">
+      <button type="button" class="summary" [attr.aria-expanded]="openId() === row.question.id" (click)="toggle(row.question.id)">
+        <span class="number num">{{ index + 1 }}</span>
+        <span>
+          <strong>{{ row.question.title || 'New question' }}</strong>
+          @if (row.problem) {
+            <span class="problem">{{ row.problem }}</span>
+          } @else {
+            <span class="muted small">{{ row.question.tests.length }} tests, {{ row.hidden }} hidden from candidates</span>
+          }
+        </span>
+        <span class="muted num">{{ row.question.marks }} marks</span>
+        <nz-icon [nzType]="openId() === row.question.id ? 'up' : 'down'" />
+      </button>
+
+      @if (openId() === row.question.id) {
+        <div class="editor">
+          <div class="names">
+            <label><span>Title</span><input nz-input [ngModel]="row.question.title" (ngModelChange)="edit(row.question.id, { title: $event })" /></label>
+            <label><span>Function name</span><input nz-input [ngModel]="row.question.functionName" (ngModelChange)="edit(row.question.id, { functionName: $event.trim() })" /></label>
+            <label><span>Marks</span><nz-input-number [ngModel]="row.question.marks" (ngModelChange)="edit(row.question.id, { marks: $event ?? 1 })" [nzMin]="1" [nzMax]="20" /></label>
+          </div>
+          <label><span>What to ask</span><textarea nz-input rows="4" [ngModel]="row.question.prompt" (ngModelChange)="edit(row.question.id, { prompt: $event })" placeholder="Explain what the function gets and what it must return"></textarea></label>
+          <div class="codes">
+            <div><h3>Code candidates start with</h3><app-code-editor [code]="row.question.starterCode" (codeChange)="edit(row.question.id, { starterCode: $event })" label="Starting code" /></div>
+            <div><h3>Expected answer, only you see this</h3><app-code-editor [code]="row.question.solution" (codeChange)="edit(row.question.id, { solution: $event })" label="Expected answer" /></div>
+          </div>
+
+          <h3>Tests</h3>
+          <p class="muted small">Put text in "double quotes" and lists in [square brackets]. Separate two inputs with a comma.</p>
+          @for (test of row.question.tests; track test.id) {
+            <div class="test">
+              <label><span>Input</span><input nz-input [ngModel]="test.input" (ngModelChange)="editTest(row.question, test.id, { input: $event })" placeholder='["goa", "ooty"], 2' /></label>
+              <label><span>Expected result</span><input nz-input [ngModel]="test.expected" (ngModelChange)="editTest(row.question, test.id, { expected: $event })" placeholder='["goa"]' /></label>
+              <label nz-checkbox [ngModel]="test.hidden" (ngModelChange)="editTest(row.question, test.id, { hidden: $event })">Hidden</label>
+              <button nz-button nzType="text" aria-label="Remove test" (click)="removeTest(row.question, test.id)"><nz-icon nzType="close" /></button>
+            </div>
+          }
+          <div class="foot">
+            <button nz-button (click)="addTest(row.question)"><nz-icon nzType="plus" />Add test</button>
+            <button nz-button [disabled]="checking()" (click)="check(row.question)">
+              @if (checking()) {
+                <app-dot-loader />
+              } @else {
+                <nz-icon nzType="caret-right" />Run my expected answer
+              }
+            </button>
+            <button nz-button nzDanger class="last" (click)="remove(row.question.id)"><nz-icon nzType="delete" />Delete question</button>
+          </div>
+          @if (row.check) {
+            <app-test-results [run]="row.check" />
+          }
+        </div>
+      }
+    </li>
+  } @empty {
+    <li class="panel empty">
+      <h2>No coding questions yet</h2>
+      <p class="muted">Write your own, or start from a ready-made one and change it.</p>
+    </li>
+  }
+</ol>
+
+<div class="actions">
+  <button nz-button nzSize="large" (click)="add()"><nz-icon nzType="plus" />Write a question</button>
+  @for (item of library(); track item.id) {
+    <button nz-button nzType="dashed" nzSize="large" (click)="addQuestion(item)"><nz-icon nzType="bulb" />{{ item.title }}</button>
+  }
+</div>

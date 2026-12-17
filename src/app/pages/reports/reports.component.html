@@ -1,0 +1,66 @@
+<div class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <p>How hiring is going at {{ organisation }}.</p>
+  </div>
+  <button nz-button class="no-print" (click)="print()"><nz-icon nzType="download" />Download report</button>
+</div>
+
+<div class="tiles">
+  @for (tile of tiles(); track tile.label) {
+    <app-stat-tile [label]="tile.label" [value]="tile.value" [note]="tile.note" [icon]="tile.icon" />
+  }
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>New applicants each day</h2>
+    <nz-segmented class="no-print" [nzOptions]="ranges" [(ngModel)]="days" />
+  </div>
+  <app-column-chart [points]="applied()" label="New applicants each day" [labelEvery]="days() === 14 ? 2 : 5" [height]="220" />
+</section>
+
+<div class="two">
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>Which source brings the best people?</h2><p class="muted small">Share of applicants who reached a shortlist</p></div>
+    </div>
+    <app-bar-list [points]="sourceRates()" unit="%" />
+    @if (finding()) {
+      <p class="finding">{{ finding() }}</p>
+    }
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Where people leave the process</h2></div>
+    <app-stage-funnel [stages]="stages()" />
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Test scores</h2><p class="muted small">Number of people at each score out of 10</p></div></div>
+    <app-column-chart [points]="testScores()" label="Number of people at each test score" />
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Average interview ratings</h2><p class="muted small">Out of 10, for everyone interviewed</p></div></div>
+    <app-bar-list [points]="skills()" [max]="10" />
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Results by job</h2></div>
+  <nz-table #table [nzData]="jobs()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="middle" [nzScroll]="{ x: '680px' }">
+    <thead>
+      <tr><th>Job</th><th nzAlign="right">Applied</th><th nzAlign="right">Passed test</th><th nzAlign="right">Interviewed</th><th nzAlign="right">Shortlisted</th><th nzAlign="right">Reached shortlist</th></tr>
+    </thead>
+    <tbody>
+      @for (row of table.data; track row.name) {
+        <tr>
+          <td>{{ row.name }}</td>
+          <td nzAlign="right" class="num">{{ row.applied }}</td>
+          <td nzAlign="right" class="num">{{ row.passedTest }}</td>
+          <td nzAlign="right" class="num">{{ row.interviewed }}</td>
+          <td nzAlign="right" class="num">{{ row.shortlisted }}</td>
+          <td nzAlign="right" class="num">{{ row.rate | number: '1.1-1' }}%</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</section>

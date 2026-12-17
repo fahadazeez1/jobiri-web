@@ -1,0 +1,61 @@
+<div class="shell">
+  <aside class="no-print">
+    <app-brand link="/admin/dashboard" />
+    <p class="org">{{ organisation }}</p>
+    <nav aria-label="Company portal">
+      @for (group of groups; track group.title) {
+        <p>{{ group.title }}</p>
+        @for (item of group.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <nz-icon [nzType]="item.icon" />
+            <span>{{ item.label }}</span>
+            @if (item.path === messagesPath && unread()) {
+              <b class="num" [attr.aria-label]="unread() + ' unread'">{{ unread() }}</b>
+            }
+          </a>
+        }
+      }
+      <a routerLink="/jobs" target="_blank"><nz-icon nzType="export" /><span>Candidate site</span></a>
+    </nav>
+    <div class="user">
+      <app-avatar [name]="adminName" [size]="36" />
+      <div>
+        <strong>{{ adminName }}</strong>
+        <span>HR admin</span>
+      </div>
+      <a routerLink="/login" aria-label="Log out"><nz-icon nzType="logout" /></a>
+    </div>
+  </aside>
+
+  <div class="body">
+    <header class="no-print">
+      <div class="search">
+        <nz-icon nzType="search" />
+        <input nz-input type="search" [(ngModel)]="search" [nzAutocomplete]="auto" placeholder="Find a person or a job" aria-label="Find a person or a job" />
+        <nz-autocomplete #auto (selectionChange)="openResult($event)">
+          @for (result of results(); track result.path) {
+            <nz-auto-option [nzValue]="result.path" [nzLabel]="result.title">
+              <nz-icon [nzType]="result.icon" class="muted" />&nbsp; {{ result.title }} <span class="muted small">&nbsp;{{ result.detail }}</span>
+            </nz-auto-option>
+          }
+        </nz-autocomplete>
+      </div>
+      <button nz-button nzType="text" class="bell" nz-dropdown nzTrigger="click" nzPlacement="bottomRight" [nzDropdownMenu]="newsMenu" aria-label="Recent activity" (click)="seenNews.set(true)">
+        <nz-icon nzType="bell" />
+        @if (!seenNews()) {
+          <i></i>
+        }
+      </button>
+      <a nz-button nzType="primary" routerLink="/admin/jobs/new"><nz-icon nzType="plus" />Post a job</a>
+      <nz-dropdown-menu #newsMenu="nzDropdownMenu">
+        <div class="news">
+          <h2>Recent activity</h2>
+          <app-activity-feed [items]="news()" />
+        </div>
+      </nz-dropdown-menu>
+    </header>
+    <main>
+      <router-outlet />
+    </main>
+  </div>
+</div>

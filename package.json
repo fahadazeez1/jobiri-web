@@ -1,5 +1,5 @@
 {
-  "name": "hireflow-web",
+  "name": "jobiri-web",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
@@ -17,6 +17,8 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "ng-zorro-antd": "^22.2.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

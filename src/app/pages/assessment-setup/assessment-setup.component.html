@@ -1,0 +1,99 @@
+<div class="page-head">
+  <div>
+    <h1>Test questions</h1>
+    <p>{{ job()?.title }}. Write each question and mark the correct answer. The test is scored from what you mark.</p>
+  </div>
+  <div class="actions">
+    <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
+    <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-dot-loader />
+      } @else {
+        Save questions
+      }
+    </button>
+  </div>
+</div>
+
+<section class="panel numbers">
+  <div><span>Questions</span><strong class="num">{{ setup().questions.length }}</strong></div>
+  <div><span>Total marks</span><strong class="num">{{ totalMarks() }}</strong></div>
+  <div><span>To pass</span><strong class="num">{{ passMark() }} <small>out of 10</small></strong></div>
+  <label>
+    <span>Time limit</span>
+    <span><nz-input-number [ngModel]="setup().minutes" (ngModelChange)="setMinutes($event)" [nzMin]="1" [nzMax]="180" /> minutes</span>
+  </label>
+  <p class="muted small">The final score is always shown out of 10, whatever the total marks are.</p>
+</section>
+
+@if (unfinished()) {
+  <p class="todo" role="status">{{ unfinished() }} {{ unfinished() === 1 ? 'question is' : 'questions are' }} not finished</p>
+}
+
+<ol>
+  @for (row of rows(); track row.question.id; let index = $index) {
+    <li class="panel">
+      <button type="button" class="summary" [attr.aria-expanded]="openId() === row.question.id" (click)="toggle(row.question.id)">
+        <span class="number num">{{ index + 1 }}</span>
+        <span class="what">
+          <strong>{{ row.question.text || 'New question' }}</strong>
+          @if (row.problem) {
+            <span class="problem">{{ row.problem }}</span>
+          } @else {
+            <span class="correct"><nz-icon nzType="check" /> {{ row.correct }}</span>
+          }
+        </span>
+        <span class="marks num">{{ row.question.marks }} {{ row.question.marks > 1 ? 'marks' : 'mark' }}</span>
+        <nz-icon [nzType]="openId() === row.question.id ? 'up' : 'down'" />
+      </button>
+
+      @if (openId() === row.question.id) {
+        <div class="editor">
+          <label class="field">
+            <span>Question</span>
+            <textarea nz-input rows="2" [ngModel]="row.question.text" (ngModelChange)="edit(row.question.id, { text: $event })" placeholder="What do you want to ask?"></textarea>
+          </label>
+
+          <fieldset>
+            <legend>Options. Select the circle next to the correct one.</legend>
+            @for (option of row.question.options; track $index) {
+              <div class="option" [class.right]="row.question.answerIndex === $index">
+                <input type="radio" [name]="'correct-' + row.question.id" [checked]="row.question.answerIndex === $index" (change)="edit(row.question.id, { answerIndex: $index })" [attr.aria-label]="'Option ' + letters[$index] + ' is correct'" />
+                <span class="letter">{{ letters[$index] }}</span>
+                <input nz-input [ngModel]="option" (ngModelChange)="editOption(row.question.id, $index, $event)" [attr.aria-label]="'Option ' + letters[$index]" [placeholder]="'Option ' + letters[$index]" />
+                <span class="flag">{{ row.question.answerIndex === $index ? 'Correct' : '' }}</span>
+                <button nz-button nzType="text" [disabled]="row.question.options.length <= minOptions" [attr.aria-label]="'Remove option ' + letters[$index]" (click)="removeOption(row.question.id, $index)"><nz-icon nzType="close" /></button>
+              </div>
+            }
+            @if (row.question.options.length < maxOptions) {
+              <button nz-button nzType="link" class="more" (click)="addOption(row.question.id)"><nz-icon nzType="plus" />Add option</button>
+            }
+          </fieldset>
+
+          <div class="foot">
+            <label>Marks <nz-input-number [ngModel]="row.question.marks" (ngModelChange)="edit(row.question.id, { marks: $event ?? 1 })" [nzMin]="0.5" [nzMax]="10" [nzStep]="0.5" /></label>
+            <button nz-button nzDanger (click)="remove(row.question.id)"><nz-icon nzType="delete" />Delete question</button>
+          </div>
+        </div>
+      }
+    </li>
+  } @empty {
+    <li class="panel empty">
+      <h2>No questions yet</h2>
+      <p class="muted">Write your own, or start from suggestions and change them.</p>
+    </li>
+  }
+</ol>
+
+<div class="actions">
+  <button nz-button nzType="dashed" nzSize="large" (click)="add()"><nz-icon nzType="plus" />Add question</button>
+  @if (hasSuggestions()) {
+    <button nz-button nzSize="large" [disabled]="suggesting()" (click)="suggest()">
+      @if (suggesting()) {
+        <app-dot-loader />
+      } @else {
+        <nz-icon nzType="bulb" />Suggest questions
+      }
+    </button>
+  }
+</div>

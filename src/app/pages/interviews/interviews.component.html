@@ -1,0 +1,68 @@
+<div class="page-head">
+  <div>
+    <h1>Interviews</h1>
+    <p>Meetings between your team and the people who passed the AI interview.</p>
+  </div>
+  <nz-select [(ngModel)]="interviewer" [nzOptions]="interviewers" aria-label="Interviewer" />
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ weekLabel() }} <span class="muted num">{{ total() }} {{ total() === 1 ? 'interview' : 'interviews' }}</span></h2>
+    <div class="actions">
+      <button nz-button aria-label="Previous week" (click)="week.set(week() - 1)"><nz-icon nzType="left" /></button>
+      <button nz-button [disabled]="week() === 0" (click)="week.set(0)">This week</button>
+      <button nz-button aria-label="Next week" (click)="week.set(week() + 1)"><nz-icon nzType="right" /></button>
+    </div>
+  </div>
+  <div class="week">
+    @for (day of days(); track day.date) {
+      <div class="day" [class.today]="day.isToday">
+        <h3>{{ day.name }} <span class="num">{{ day.day }}</span></h3>
+        @for (meeting of day.meetings; track meeting.id) {
+          <article [class.done]="meeting.status === 'done'">
+            <div class="when">
+              <span class="num">{{ meeting.time }}</span>
+              <button nz-button nzType="text" nzSize="small" nz-dropdown nzTrigger="click" nzPlacement="bottomRight" [nzDropdownMenu]="menu" [attr.aria-label]="'Options for ' + meeting.candidate.name"><nz-icon nzType="more" /></button>
+              <nz-dropdown-menu #menu="nzDropdownMenu">
+                <ul nz-menu>
+                  <li nz-menu-item><a [routerLink]="['/admin/candidates', meeting.candidateId]">Open report</a></li>
+                  <li nz-menu-item><a routerLink="/admin/messages" [queryParams]="{ candidate: meeting.candidateId }">Send a message</a></li>
+                  @if (meeting.status === 'upcoming') {
+                    <li nz-menu-item (click)="finish(meeting)">Mark as done</li>
+                    <li nz-menu-item nzDanger (click)="cancel(meeting)">Cancel interview</li>
+                  }
+                </ul>
+              </nz-dropdown-menu>
+            </div>
+            <a [routerLink]="['/admin/candidates', meeting.candidateId]">{{ meeting.candidate.name }}</a>
+            <p>{{ meeting.round }}, {{ meeting.minutes }} min</p>
+            <p>{{ meeting.interviewer }}</p>
+            <p><nz-icon [nzType]="meeting.status === 'done' ? 'check-circle' : meeting.icon" /> {{ meeting.status === 'done' ? 'Done' : meeting.mode }}</p>
+          </article>
+        } @empty {
+          <p class="free">Free</p>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<section class="panel ready">
+  <h2>Ready to meet your team</h2>
+  <p class="muted">They passed the AI interview and have nothing booked.</p>
+  <ul>
+    @for (row of ready(); track row.person.id) {
+      <li>
+        <app-avatar [name]="row.person.name" />
+        <div><a [routerLink]="['/admin/candidates', row.person.id]">{{ row.person.name }}</a><span>{{ row.jobTitle }}</span></div>
+        <app-score-badge [score]="row.person.interview?.overall ?? 0" />
+        <button nz-button (click)="scheduling.set(row.person)"><nz-icon nzType="calendar" />Schedule</button>
+      </li>
+    } @empty {
+      <li class="muted">Everyone who passed has an interview booked.</li>
+    }
+  </ul>
+</section>
+
+<app-schedule-interview [(candidate)]="scheduling" />

@@ -1,0 +1,70 @@
+<div class="page-head">
+  <div>
+    <h1>Pipeline</h1>
+    <p>Drag people between stages, or use the menu on each card.</p>
+  </div>
+  <div class="actions">
+    <nz-select [(ngModel)]="selectedJob" [nzOptions]="jobOptions()" nzShowSearch aria-label="Job" />
+    <a nz-button routerLink="/admin/candidates" [queryParams]="{ job: selectedJob() }"><nz-icon nzType="unordered-list" />List view</a>
+  </div>
+</div>
+
+<div class="board" cdkDropListGroup>
+  @for (column of columns(); track column.stage) {
+    <section [class]="column.stage">
+      <header>
+        <h2>{{ column.title }} <span class="num">{{ column.count }}</span></h2>
+        <p>{{ column.hint }}</p>
+      </header>
+      <div class="cards" cdkDropList [cdkDropListData]="column.stage" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="drop($event)">
+        @for (card of column.cards; track card.person.id) {
+          <article cdkDrag [cdkDragData]="card.person" [cdkDragStartDelay]="{ touch: 200, mouse: 0 }">
+            <div class="head">
+              <app-avatar [name]="card.person.name" [size]="36" />
+              <div>
+                <a [routerLink]="['/admin/candidates', card.person.id]" draggable="false">{{ card.person.name }}</a>
+                <span>{{ card.line }}</span>
+              </div>
+              <button nz-button nzType="text" nzSize="small" nz-dropdown nzTrigger="click" nzPlacement="bottomRight" [nzDropdownMenu]="menu" [attr.aria-label]="'Move ' + card.person.name"><nz-icon nzType="more" /></button>
+              <nz-dropdown-menu #menu="nzDropdownMenu">
+                <ul nz-menu>
+                  @for (target of targets; track target.stage) {
+                    @if (target.stage !== column.stage) {
+                      <li nz-menu-item (click)="move(card.person, target.stage)">Move to {{ target.title }}</li>
+                    }
+                  }
+                  <li nz-menu-divider></li>
+                  <li nz-menu-item (click)="scheduling.set(card.person)">Schedule an interview</li>
+                  <li nz-menu-item><a routerLink="/admin/messages" [queryParams]="{ candidate: card.person.id }">Send a message</a></li>
+                </ul>
+              </nz-dropdown-menu>
+            </div>
+            <p class="facts-line">{{ card.facts }}<br />{{ card.notice }}</p>
+            <div class="scores">
+              <span>Test <app-score-badge [score]="card.person.testScore" /></span>
+              @if (card.person.coding; as coding) {
+                <span>Coding <app-score-badge [score]="coding.score" /></span>
+              }
+              @if (card.person.interview; as interview) {
+                <span>Interview <app-score-badge [score]="interview.overall" /></span>
+              }
+            </div>
+            @if (card.risky) {
+              <span class="chip alert"><nz-icon nzType="warning" />Check the recording</span>
+            }
+            @if (card.note) {
+              <span class="chip">{{ card.note }}</span>
+            }
+          </article>
+        } @empty {
+          <p class="none">Drop someone here</p>
+        }
+        @if (column.hidden) {
+          <button nz-button nzType="text" nzBlock (click)="showMore(column.stage)">Show more ({{ column.hidden }} left)</button>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+<app-schedule-interview [(candidate)]="scheduling" />

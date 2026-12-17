@@ -1,0 +1,42 @@
+header { border-bottom: 1px solid var(--line); background: var(--surface); }
+
+.bar,
+ol { max-width: 1080px; margin: 0 auto; padding-inline: 24px; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 14px;
+
+  a { color: var(--ink); }
+  a strong { font-weight: 600; }
+  a span { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--ink-soft); }
+}
+
+.powered { color: var(--ink-soft); font-size: 13px; }
+
+ol { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; padding-bottom: 12px; list-style: none; }
+
+li {
+  padding-top: 8px;
+  border-top: 6px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font-size: 13px;
+
+  &.done { border-color: var(--chart); }
+  &.failed { border-color: var(--reject); color: var(--reject); }
+  &.current:not(.failed) { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+}
+
+main { max-width: 1080px; margin: 0 auto; padding: 34px 24px 60px; }
+
+@media (max-width: 600px) {
+  .bar, ol { padding-inline: 16px; }
+  .powered { display: none; }
+  ol { gap: 4px; }
+  li { font-size: 11.5px; }
+  main { padding: 22px 16px 44px; }
+}

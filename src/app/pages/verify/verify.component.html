@@ -1,0 +1,55 @@
+<section class="panel">
+  @if (!codeSent()) {
+    <h1>First, tell us who you are</h1>
+    <p class="muted">We send a code to your email. This keeps the test fair, with one attempt each.</p>
+    <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="sendCode()">
+      <nz-form-item>
+        <nz-form-label nzFor="name">Full name</nz-form-label>
+        <nz-form-control nzErrorTip="Enter your name">
+          <input nz-input id="name" formControlName="name" autocomplete="name" nzSize="large" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="email">Email</nz-form-label>
+        <nz-form-control nzErrorTip="Enter a valid email address">
+          <input nz-input id="email" type="email" formControlName="email" autocomplete="email" nzSize="large" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label nzFor="phone">Phone</nz-form-label>
+        <nz-form-control nzErrorTip="Enter a phone number with at least 10 digits">
+          <input nz-input id="phone" type="tel" formControlName="phone" autocomplete="tel" nzSize="large" />
+        </nz-form-control>
+      </nz-form-item>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <button nz-button nzType="primary" nzSize="large" nzBlock type="submit" [disabled]="loading()">
+        @if (loading()) {
+          <app-dot-loader />
+        } @else {
+          Send code
+        }
+      </button>
+    </form>
+    <div class="demo-bar">Prototype: no email is sent. <button nz-button nzSize="small" (click)="fillSample()">Fill with a sample candidate</button></div>
+  } @else {
+    <h1>Enter your code</h1>
+    <p class="muted">Sent to {{ form.getRawValue().email }}. <button nz-button nzType="link" class="inline" (click)="changeEmail()">Change</button></p>
+    @if (returning()) {
+      <p class="back">You have already applied with this email. You'll continue where you left off, and each step can be taken once.</p>
+    }
+    <div class="otp"><nz-input-otp [nzLength]="otpLength" nzSize="large" [(ngModel)]="code" /></div>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button nz-button nzType="primary" nzSize="large" nzBlock [disabled]="loading() || code().length < otpLength" (click)="verify()">
+      @if (loading()) {
+        <app-dot-loader />
+      } @else {
+        Verify and continue
+      }
+    </button>
+    <div class="demo-bar">Prototype: the code is {{ demoOtp }}. <button nz-button nzSize="small" (click)="code.set(demoOtp)">Fill it in</button></div>
+  }
+</section>

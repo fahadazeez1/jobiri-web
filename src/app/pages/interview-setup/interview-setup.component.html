@@ -1,0 +1,125 @@
+<!-- preventDefault on a label stops it clicking the dropdown a second time, which would close it. -->
+<div class="page-head">
+  <div>
+    <h1>AI interview</h1>
+    <p>{{ job()?.title }}. Decide what the AI says and asks, separately for video and phone.</p>
+  </div>
+  <div class="actions">
+    <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
+    <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-dot-loader />
+      } @else {
+        Save interview
+      }
+    </button>
+  </div>
+</div>
+
+<div class="stack">
+  <section class="panel">
+    <h2>How candidates can interview</h2>
+    <div class="modes">
+      @for (mode of modeOptions; track mode.value) {
+        <label nz-checkbox [nzChecked]="setup().modes.includes(mode.value)" (nzCheckedChange)="toggleMode(mode.value, $event)">
+          <strong>{{ mode.label }}</strong><span>{{ mode.detail }}</span>
+        </label>
+      }
+    </div>
+  </section>
+
+  @if (setup().modes.length) {
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>What the AI says</h2>
+          <p class="muted small">Changes to one script don't affect the other.</p>
+        </div>
+        <div class="actions">
+          @if (setup().modes.length > 1) {
+            <button nz-button (click)="copyQuestions()"><nz-icon nzType="copy" />Copy questions from {{ otherMode() }}</button>
+          }
+          <button nz-button (click)="previewing.set(true)"><nz-icon nzType="eye" />Preview {{ mode() }} script</button>
+        </div>
+      </div>
+      @if (setup().modes.length > 1) {
+        <nz-segmented class="tabs" nzBlock nzSize="large" [nzOptions]="tabs()" [ngModel]="mode()" (ngModelChange)="selectedMode.set($event)" />
+      }
+      <app-script-editor [script]="script()" (scriptChange)="changeScript($event)" [mode]="mode()" [skills]="skillOptions()" />
+
+      @if (mode() === 'phone') {
+        <h3 class="calling-title">Calling</h3>
+        <div class="calling">
+          <label (click)="$event.preventDefault()"><span>Call from</span><nz-select [ngModel]="setup().calling.fromHour" (ngModelChange)="changeCalling({ fromHour: $event })" [nzOptions]="hours" /></label>
+          <label (click)="$event.preventDefault()"><span>Until</span><nz-select [ngModel]="setup().calling.toHour" (ngModelChange)="changeCalling({ toHour: $event })" [nzOptions]="hours" /></label>
+          <label><span>Try at most</span><span><nz-input-number [ngModel]="setup().calling.attempts" (ngModelChange)="changeCalling({ attempts: $event ?? 1 })" [nzMin]="1" [nzMax]="5" /> times</span></label>
+          <label><span>Wait between tries</span><span><nz-input-number [ngModel]="setup().calling.retryHours" (ngModelChange)="changeCalling({ retryHours: $event ?? 1 })" [nzMin]="1" [nzMax]="48" /> hours</span></label>
+        </div>
+        <label class="voicemail">
+          <span>If nobody answers, leave this message</span>
+          <textarea nz-input rows="2" [ngModel]="setup().calling.voicemail" (ngModelChange)="changeCalling({ voicemail: $event })" placeholder="Leave empty for no message"></textarea>
+        </label>
+      }
+    </section>
+  }
+
+  <section class="panel">
+    <h2>Rules for the AI</h2>
+    <p class="muted">These apply to video and phone.</p>
+    <div class="rules">
+      <label>
+        <span>Never ask or talk about</span>
+        <textarea nz-input rows="3" [ngModel]="setup().neverAsk" (ngModelChange)="change({ neverAsk: $event })"></textarea>
+      </label>
+      <label>
+        <span>Other instructions</span>
+        <textarea nz-input rows="3" [ngModel]="setup().instructions" (ngModelChange)="change({ instructions: $event })"></textarea>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>What the AI rates</h2>
+        <p class="muted small">A higher weight counts for more in the final score.</p>
+      </div>
+      <strong class="num total" [class.off]="weight() !== totalWeight">{{ weight() }}% of {{ totalWeight }}%</strong>
+    </div>
+    <ul class="skills">
+      @for (skill of setup().skills; track skill.id) {
+        <li>
+          <div><strong>{{ skill.name }}</strong><span class="muted small">{{ skill.description }}</span></div>
+          <nz-input-number
+            [ngModel]="skill.weight"
+            (ngModelChange)="editSkill(skill.id, { weight: $event ?? 0 })"
+            [nzMin]="0"
+            [nzMax]="totalWeight"
+            [nzStep]="5"
+            nzAddonAfter="%"
+            [attr.aria-label]="'Weight of ' + skill.name"
+          />
+          <button nz-button nzType="text" nzDanger [disabled]="setup().skills.length === 1" [attr.aria-label]="'Remove ' + skill.name" (click)="removeSkill(skill.id)">
+            <nz-icon nzType="delete" />
+          </button>
+        </li>
+      }
+    </ul>
+    <div class="add">
+      <input nz-input [(ngModel)]="newSkill" (keyup.enter)="addSkill()" placeholder="Add a skill, such as Leadership" aria-label="New skill" />
+      <button nz-button (click)="addSkill()">Add skill</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Cheating checks</h2>
+    <p class="muted">Flags appear on the candidate's report. They never reject anyone on their own.</p>
+    <div class="checks">
+      @for (check of checks; track check.value) {
+        <label nz-checkbox [nzChecked]="setup().integrityChecks.includes(check.value)" (nzCheckedChange)="toggleCheck(check.value, $event)">{{ check.label }}</label>
+      }
+    </div>
+  </section>
+</div>
+
+<app-script-preview [(visible)]="previewing" [script]="script()" [mode]="mode()" [jobTitle]="job()?.title ?? ''" />

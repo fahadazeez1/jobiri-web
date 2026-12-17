@@ -1,0 +1,89 @@
+@if (!draft().email) {
+  <section class="panel narrow">
+    <h1>Verify yourself first</h1>
+    <p class="muted">The test opens after you confirm your email.</p>
+    <a nz-button nzType="primary" nzSize="large" [routerLink]="['/apply', jobId(), 'verify']">Go to verification</a>
+  </section>
+} @else if (!questions().length) {
+  <section class="panel narrow">
+    <h1>This test isn't ready yet</h1>
+    <p class="muted">The hiring team hasn't added questions. Please come back later.</p>
+  </section>
+} @else {
+  @switch (phase()) {
+    @case ('intro') {
+      <section class="panel narrow">
+        <h1>Ready, {{ draft().name }}?</h1>
+        <ul>
+          <li>{{ questions().length }} questions in {{ setup().minutes }} minutes. Some questions carry more marks.</li>
+          <li>You need {{ passMark() }} out of 10 to go to the next step.</li>
+          <li>You can go back and change answers until you submit.</li>
+          <li>Stay on this tab. We record copying, and how many times you leave.</li>
+        </ul>
+        <button nz-button nzType="primary" nzSize="large" (click)="start()">Start the test</button>
+      </section>
+    }
+    @case ('running') {
+      <div class="top">
+        <p>Question {{ index() + 1 }} of {{ questions().length }}</p>
+        <p class="time num" [class.low]="secondsLeft() < 60" role="timer">{{ timeLeft() }}</p>
+      </div>
+      <section class="panel" appPasteGuard (caught)="onCaught($event)">
+        <p class="muted small">{{ question().marks }} {{ question().marks === 1 || question().marks < 1 ? 'mark' : 'marks' }}</p>
+        <h1 id="question">{{ question().text }}</h1>
+        <div class="options" role="radiogroup" aria-labelledby="question">
+          @for (option of question().options; track $index) {
+            <label [class.chosen]="answers().get(question().id) === $index">
+              <input type="radio" name="answer" [checked]="answers().get(question().id) === $index" (change)="choose($index)" />
+              <span>{{ option }}</span>
+            </label>
+          }
+        </div>
+        <div class="move">
+          <button nz-button nzSize="large" [disabled]="index() === 0" (click)="index.set(index() - 1)">Back</button>
+          @if (isLast()) {
+            <button nz-button nzType="primary" nzSize="large" [disabled]="submitting()" (click)="submit()">
+              @if (submitting()) {
+                <app-dot-loader />
+              } @else {
+                Submit test
+              }
+            </button>
+          } @else {
+            <button nz-button nzType="primary" nzSize="large" (click)="index.set(index() + 1)">Next</button>
+          }
+        </div>
+        @if (isLast() && unanswered() > 0) {
+          <p class="warn">{{ unanswered() }} {{ unanswered() === 1 ? 'question has' : 'questions have' }} no answer yet.</p>
+        }
+      </section>
+      <nav aria-label="Questions">
+        @for (item of questions(); track item.id) {
+          <button type="button" [class.answered]="answers().has(item.id)" [class.current]="$index === index()" [attr.aria-label]="'Question ' + ($index + 1) + (answers().has(item.id) ? ', answered' : ', not answered')" (click)="index.set($index)">{{ $index + 1 }}</button>
+        }
+      </nav>
+      @if (draft().tabSwitches > 0) {
+        <p class="warn" role="status">You left this tab {{ draft().tabSwitches }} {{ draft().tabSwitches === 1 ? 'time' : 'times' }}. The hiring team will see this.</p>
+      }
+      <div class="demo-bar">
+        Prototype shortcuts:
+        <button nz-button nzSize="small" (click)="fill(true)">Fill correct answers</button>
+        <button nz-button nzSize="small" (click)="fill(false)">Fill wrong answers</button>
+      </div>
+    }
+    @case ('result') {
+      <section class="panel narrow result">
+        <p class="score"><app-score-badge [score]="score()" /></p>
+        @if (passed()) {
+          <h1>You passed the test</h1>
+          <p class="muted">The pass mark was {{ passMark() }}.</p>
+          <app-next-step />
+        } @else {
+          <h1>You didn't reach the pass mark this time</h1>
+          <p class="muted">The pass mark was {{ passMark() }}, so your application stops here. Thank you for your time.</p>
+          <a nz-button nzSize="large" [routerLink]="['/apply', jobId(), 'status']">See my application</a>
+        }
+      </section>
+    }
+  }
+}

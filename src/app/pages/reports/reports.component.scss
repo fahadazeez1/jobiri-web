@@ -1,0 +1,10 @@
+:host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.page-head { margin-bottom: 4px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.finding { margin-top: 14px; padding: 12px 16px; border-radius: 2px; background: var(--accent-soft); color: #92400e; }
+
+@media (max-width: 1080px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two { grid-template-columns: minmax(0, 1fr); }
+}

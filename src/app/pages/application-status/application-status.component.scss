@@ -1,0 +1,19 @@
+.panel { max-width: 580px; margin: 0 auto; padding: 30px; }
+app-flow-track { display: block; margin-top: 22px; }
+.panel > ol { margin: 24px 0 4px; padding: 0; list-style: none; }
+li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+li nz-icon { margin-top: 3px; color: var(--review); font-size: 17px; }
+li.done nz-icon { color: var(--pass); }
+li strong, li span { display: block; }
+li strong { font-weight: 600; }
+li span { color: var(--ink-soft); }
+p + a { margin-top: 18px; }
+
+.failed nz-icon { color: var(--reject); }
+.stopped { margin-top: 14px; padding: 14px 18px; border-radius: 2px; background: var(--reject-soft); }
+.stopped strong { color: var(--reject); }
+app-next-step { margin: 14px 0 22px; }
+.invite { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; margin-top: 14px; padding: 14px 18px; border-radius: 2px; background: var(--brand-soft); }
+.invite nz-icon { margin-top: 2px; color: var(--brand); font-size: 17px; }
+.invite strong, .invite span { display: block; }
+.invite strong { font-weight: 600; }

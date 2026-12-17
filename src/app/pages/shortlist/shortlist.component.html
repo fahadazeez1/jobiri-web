@@ -1,0 +1,138 @@
+<div class="page-head">
+  <div>
+    <h1>Shortlist</h1>
+    @if (shortlisted().length) {
+      <p>{{ shortlisted().length }} of {{ total() }} people cleared every step and are recommended to you.</p>
+    } @else {
+      <p>People appear here after they clear every step.</p>
+    }
+  </div>
+  <div class="actions no-print">
+    <nz-select [(ngModel)]="selectedJob" [nzOptions]="jobs()" aria-label="Job" />
+    @if (shortlisted().length) {
+      <button nz-button (click)="print()"><nz-icon nzType="download" />Download report</button>
+    }
+  </div>
+</div>
+
+@if (shortlisted().length) {
+  <section class="panel compare">
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          @for (person of shortlisted(); track person.id) {
+            <th scope="col">
+              <app-avatar [name]="person.name" [size]="54" />
+              <a [routerLink]="['/admin/candidates', person.id]">{{ person.name }}</a>
+              <span>{{ person.currentRole }}</span>
+              <app-stage-tag [stage]="person.stage" />
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="big">
+          <th scope="row">AI interview</th>
+          @for (person of shortlisted(); track person.id) {
+            <td><app-score-badge [score]="person.interview?.overall ?? 0" /></td>
+          }
+        </tr>
+        @for (row of skillRows(); track row.name) {
+          <tr class="sub">
+            <th scope="row">{{ row.name }}</th>
+            @for (cell of row.scores; track cell.id) {
+              <td><app-score-badge [score]="cell.score" /><span class="track"><i [style.width.%]="cell.score * 10"></i></span></td>
+            }
+          </tr>
+        }
+        <tr>
+          <th scope="row">Assessment</th>
+          @for (person of shortlisted(); track person.id) {
+            <td><app-score-badge [score]="person.testScore" /></td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Resume match</th>
+          @for (person of shortlisted(); track person.id) {
+            <td class="num">{{ person.resumeMatch ? person.resumeMatch + '%' : 'Not checked' }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Cheating flags</th>
+          @for (person of shortlisted(); track person.id) {
+            <td class="num">{{ person.interview?.flags?.length || 'None' }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Expected salary</th>
+          @for (person of shortlisted(); track person.id) {
+            <td class="num">{{ helper.formatLakh(person.expectedCtc) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Experience</th>
+          @for (person of shortlisted(); track person.id) {
+            <td>{{ helper.formatYears(person.experienceYears) }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Can join in</th>
+          @for (person of shortlisted(); track person.id) {
+            <td>{{ person.noticePeriod || 'Not given' }}</td>
+          }
+        </tr>
+        <tr>
+          <th scope="row">Best answer</th>
+          @for (person of shortlisted(); track person.id) {
+            <td class="quote">{{ person.interview?.answers?.[0]?.answer }}</td>
+          }
+        </tr>
+        <tr class="no-print">
+          <td></td>
+          @for (person of shortlisted(); track person.id) {
+            <td>
+              <div class="actions">
+                @if (person.stage === 'shortlisted') {
+                  <button nz-button nzType="primary" [disabled]="savingId() !== null" (click)="select(person)">
+                    @if (savingId() === person.id) {
+                      <app-dot-loader />
+                    } @else {
+                      Select
+                    }
+                  </button>
+                }
+                <button nz-button (click)="scheduling.set(person)">Schedule</button>
+                <a nz-button [routerLink]="['/admin/candidates', person.id]">Full report</a>
+              </div>
+            </td>
+          }
+        </tr>
+      </tbody>
+    </table>
+  </section>
+} @else {
+  <section class="panel">
+    <h2>No one is on this shortlist yet</h2>
+    <p class="muted">Check who has been invited, or add someone from their report.</p>
+    <a nz-button class="empty" routerLink="/admin/candidates" [queryParams]="{ job: selectedJob() }">See candidates</a>
+  </section>
+}
+
+@if (others().length) {
+  <section class="panel others">
+    <h2>Also passed the interview</h2>
+    <ul>
+      @for (item of others(); track item.candidate.id) {
+        <li>
+          <app-avatar [name]="item.candidate.name" [size]="36" />
+          <a [routerLink]="['/admin/candidates', item.candidate.id]">{{ item.candidate.name }}</a>
+          <span class="muted">{{ item.reason }}</span>
+          <app-score-badge [score]="item.candidate.interview?.overall ?? 0" />
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<app-schedule-interview [(candidate)]="scheduling" />

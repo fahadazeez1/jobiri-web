@@ -1,0 +1,83 @@
+<div class="hero">
+  <header>
+    <a routerLink="/jobs"><strong>{{ organisation }}</strong></a>
+    <span>Hiring with <a routerLink="/">Jobiri</a></span>
+  </header>
+  <div class="pitch">
+    <h1>Show what you can do. Skip the resume pile.</h1>
+    <p>{{ liveCount() }} jobs and {{ openings() }} openings. Take a 10-minute test, and everyone who passes gets an interview.</p>
+    <div class="search">
+      <nz-icon nzType="search" />
+      <input type="search" [(ngModel)]="search" placeholder="Job, skill or city" aria-label="Search jobs" />
+    </div>
+    <div class="popular">
+      <span>Popular:</span>
+      @for (word of popular; track word) {
+        <button type="button" (click)="search.set(word)">{{ word }}</button>
+      }
+    </div>
+  </div>
+</div>
+
+<main>
+  <aside [class.open]="filtersOpen()" aria-label="Filters">
+    <div class="head">
+      <h2>Filters</h2>
+      @if (filtering()) {
+        <button nz-button nzType="link" nzSize="small" (click)="clear()">Clear all</button>
+      }
+    </div>
+    <label nz-checkbox [(ngModel)]="savedOnly">Saved jobs <span class="muted num">{{ savedCount() }}</span></label>
+    @for (group of filterGroups(); track group.key) {
+      <fieldset>
+        <legend>{{ group.title }}</legend>
+        @for (option of group.options; track option.value) {
+          <label nz-checkbox [nzChecked]="option.picked" (nzCheckedChange)="toggle(group.key, option.value, $event)">{{ option.label }} <span class="muted num">{{ option.count }}</span></label>
+        }
+      </fieldset>
+    }
+  </aside>
+
+  <section>
+    <div class="bar">
+      <h2>{{ cards().length }} {{ cards().length === 1 ? 'job' : 'jobs' }}</h2>
+      <button nz-button class="filter-button" (click)="filtersOpen.set(!filtersOpen())"><nz-icon nzType="filter" />Filters</button>
+      <nz-select [(ngModel)]="sort" [nzOptions]="sortOptions" aria-label="Sort jobs" />
+    </div>
+    <ul class="list">
+      @for (card of cards(); track card.job.id) {
+        <li class="panel">
+          <app-job-icon [department]="card.job.department" [size]="56" />
+          <div class="main">
+            @if (card.tags.length) {
+              <div class="chips">
+                @for (tag of card.tags; track tag.label) {
+                  <span class="chip" [class]="tag.tone">{{ tag.label }}</span>
+                }
+              </div>
+            }
+            <h3><a [routerLink]="['/apply', card.job.id]">{{ card.job.title }}</a></h3>
+            <p class="pay">{{ card.job.salary }}</p>
+            <ul class="facts">
+              <li><nz-icon nzType="environment" />{{ card.job.location }}, {{ card.job.workMode }}</li>
+              <li><nz-icon nzType="solution" />{{ card.job.experience }}</li>
+              <li><nz-icon nzType="clock-circle" />{{ card.job.employmentType }}</li>
+            </ul>
+            <ul class="chips">
+              @for (skill of card.job.skills; track skill) {
+                <li class="chip">{{ skill }}</li>
+              }
+            </ul>
+          </div>
+          <div class="side">
+            <button type="button" class="save" [class.on]="card.saved" [attr.aria-pressed]="card.saved" [attr.aria-label]="'Save ' + card.job.title" (click)="save(card.job.id)"><nz-icon nzType="heart" [nzTheme]="card.saved ? 'fill' : 'outline'" /></button>
+            <p class="muted small">{{ card.applicants }} applied<br />{{ card.posted }}</p>
+            <a nz-button nzType="primary" [routerLink]="['/apply', card.job.id]" [attr.aria-label]="'View and apply for ' + card.job.title">View and apply</a>
+          </div>
+        </li>
+      } @empty {
+        <li class="panel empty-state"><nz-icon nzType="file-search" /><h2>No jobs match</h2><p>Try another word, or clear your filters.</p><button nz-button (click)="clear()">Clear all</button></li>
+      }
+    </ul>
+  </section>
+</main>

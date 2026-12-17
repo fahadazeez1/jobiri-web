@@ -1,0 +1,39 @@
+<section class="panel">
+  @if (candidate(); as person) {
+    <h1>Your application, {{ person.name }}</h1>
+    @if (stopped(); as reason) {
+      <p class="stopped" role="status"><strong>Your application stops here.</strong> {{ reason }} Thank you for your time.</p>
+    } @else if (waiting(); as invite) {
+      <div class="invite" role="status">
+        <nz-icon nzType="mail" />
+        <div>
+          <strong>You passed. Next: {{ invite.stepName }}</strong>
+          <span>We'll email your link to {{ person.email }} on {{ waitingUntil() }}. It opens then.</span>
+        </div>
+      </div>
+      <div class="demo-bar">Prototype: no email is sent. <button nz-button nzSize="small" (click)="skipWait()">Skip the wait</button></div>
+    } @else if (canContinue()) {
+      <p class="muted">Your next step is open.</p>
+      <app-next-step />
+    } @else {
+      <p class="muted">You don't need to do anything else right now. Here is where your application stands.</p>
+    }
+    <app-flow-track [stage]="person.stage" [labels]="true" />
+    <ol>
+      @for (item of milestones(); track item.title) {
+        <li [class.done]="item.state === 'done'" [class.failed]="item.state === 'failed'">
+          <nz-icon [nzType]="item.state === 'done' ? 'check-circle' : item.state === 'failed' ? 'close-circle' : 'clock-circle'" />
+          <div><strong>{{ item.title }}</strong><span>{{ item.detail }}</span></div>
+        </li>
+      }
+    </ol>
+    <div class="demo-bar">
+      Prototype: see what the company sees.
+      <a nz-button nzSize="small" [routerLink]="['/admin/candidates', person.id]">Open this report as HR</a>
+    </div>
+  } @else {
+    <h1>No application found</h1>
+    <p class="muted">You haven't applied for this job in this tab yet.</p>
+    <a nz-button nzType="primary" nzSize="large" [routerLink]="['/apply', jobId()]">See the job</a>
+  }
+</section>

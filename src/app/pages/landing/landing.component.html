@@ -1,0 +1,90 @@
+<div class="top">
+  <header>
+    <app-brand />
+    <nav aria-label="Main">
+      <a routerLink="/jobs">Find a job</a>
+      <a routerLink="/login">Log in</a>
+      <a nz-button routerLink="/register">Create account</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="pitch">
+      <h1>Hundreds apply. Meet the few who fit.</h1>
+      <p>Jobiri tests every applicant, interviews the ones who pass, and shows you why each person made the list.</p>
+      <div class="actions">
+        <a nz-button nzType="primary" nzSize="large" routerLink="/admin/dashboard">Open the HR demo</a>
+        <a nz-button nzSize="large" routerLink="/jobs">Try it as a candidate</a>
+      </div>
+    </div>
+
+    @if (best) {
+      <div class="proof" aria-label="Sample candidate">
+        <div class="question">
+          <div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
+          <p>{{ bestAnswer?.question }}</p>
+        </div>
+        <blockquote>{{ bestAnswer?.answer }}</blockquote>
+        <div class="person">
+          <app-avatar [name]="best.name" [size]="52" />
+          <div><strong>{{ best.name }}</strong><span>{{ best.currentRole }}</span></div>
+          <app-score-badge [score]="best.interview?.overall ?? 0" />
+        </div>
+        <app-flow-track [stage]="best.stage" />
+        <p class="why"><nz-icon nzType="check-circle" /> {{ bestAnswer?.note }}</p>
+      </div>
+    }
+  </section>
+
+  <figure>
+    <figcaption>Java Developer at {{ organisation }} <span>Sample data</span></figcaption>
+    <app-flow-ribbon [stages]="stages" />
+  </figure>
+</div>
+
+<main>
+  <section class="tools">
+    <h2>Everything from first click to final offer</h2>
+    <ul>
+      @for (tool of tools; track tool.title) {
+        <li><nz-icon [nzType]="tool.icon" /><h3>{{ tool.title }}</h3><p>{{ tool.text }}</p></li>
+      }
+    </ul>
+  </section>
+
+  <section class="how">
+    <h2>How it works</h2>
+    <ol>
+      @for (step of steps; track step.title) {
+        <li><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>
+      }
+    </ol>
+  </section>
+
+  <section class="fair">
+    <div>
+      <h2>The AI recommends. A person decides.</h2>
+      <p>
+        Every score comes with the answer behind it. Signs of cheating are flagged for you to review and never reject
+        anyone on their own. Ratings use what a candidate says, not how they look.
+      </p>
+    </div>
+    <ul>
+      @for (person of finalists; track person.id) {
+        <li>
+          <app-avatar [name]="person.name" [size]="46" />
+          <div><strong>{{ person.name }}</strong><span>{{ person.interview?.summary }}</span></div>
+          <app-score-badge [score]="person.interview?.overall ?? 0" />
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="end">
+    <h2>Post your first job today</h2>
+    <div class="actions">
+      <a nz-button nzType="primary" nzSize="large" routerLink="/register">Create a company account</a>
+      <a nz-button nzSize="large" routerLink="/admin/dashboard">Look around first</a>
+    </div>
+  </section>
+</main>

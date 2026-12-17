@@ -1,0 +1,174 @@
+<!-- preventDefault on a label stops it clicking the dropdown a second time, which would close it. -->
+<div class="page-head">
+  <div>
+    <h1>Candidates</h1>
+    <p>Search everyone who applied, by skill, experience, notice period and more.</p>
+  </div>
+  <a nz-button routerLink="/admin/pipeline" [queryParams]="{ job: selectedJob() }"><nz-icon nzType="project" />Board view</a>
+</div>
+
+<div class="layout">
+  <aside class="panel" [class.open]="filtersOpen()" aria-label="Filters">
+    <div class="panel-head">
+      <h2>Filters</h2>
+      @if (filterCount()) {
+        <button nz-button nzType="link" nzSize="small" (click)="clear()">Clear {{ filterCount() }}</button>
+      }
+    </div>
+    <label (click)="$event.preventDefault()"><span>Job</span><nz-select [(ngModel)]="selectedJob" [nzOptions]="jobOptions()" nzShowSearch /></label>
+    <label (click)="$event.preventDefault()"><span>Must have these skills</span><nz-select nzMode="multiple" [nzMaxTagCount]="maxTagCount" [ngModel]="filters().skills" (ngModelChange)="change({ skills: $event })" [nzOptions]="skillOptions" nzPlaceHolder="Any skill" /></label>
+    <div class="field">
+      <span>Experience <b class="num">{{ filters().years[0] }} to {{ filters().years[1] }} years</b></span>
+      <nz-slider nzRange [nzMin]="0" [nzMax]="maxYears" [ngModel]="filters().years" (ngModelChange)="change({ years: $event })" />
+    </div>
+    <div class="field">
+      <span>Test score <b class="num">{{ filters().minTest }} or more</b></span>
+      <nz-slider [nzMin]="0" [nzMax]="10" [ngModel]="filters().minTest" (ngModelChange)="change({ minTest: $event })" />
+    </div>
+    <label (click)="$event.preventDefault()"><span>Notice period</span><nz-select nzMode="multiple" [nzMaxTagCount]="maxTagCount" [ngModel]="filters().notice" (ngModelChange)="change({ notice: $event })" [nzOptions]="noticeOptions" nzPlaceHolder="Any" /></label>
+    <label (click)="$event.preventDefault()"><span>City</span><nz-select nzMode="multiple" [nzMaxTagCount]="maxTagCount" [ngModel]="filters().cities" (ngModelChange)="change({ cities: $event })" [nzOptions]="cityOptions" nzPlaceHolder="Any city" /></label>
+    <label (click)="$event.preventDefault()"><span>Came from</span><nz-select nzMode="multiple" [nzMaxTagCount]="maxTagCount" [ngModel]="filters().sources" (ngModelChange)="change({ sources: $event })" [nzOptions]="sourceOptions" nzPlaceHolder="Any source" /></label>
+  </aside>
+
+  <div class="results">
+    <div class="bar">
+      <input nz-input type="search" [(ngModel)]="search" placeholder="Name, email, role or skill" aria-label="Search candidates" />
+      <button nz-button class="filter-button" (click)="filtersOpen.set(!filtersOpen())"><nz-icon nzType="filter" />Filters</button>
+      <nz-select [(ngModel)]="sort" [nzOptions]="sortOptions" aria-label="Sort" />
+      <div class="views" role="group" aria-label="View">
+        <button nz-button [nzType]="view() === 'cards' ? 'primary' : 'default'" aria-label="Cards" [attr.aria-pressed]="view() === 'cards'" (click)="view.set('cards')"><nz-icon nzType="appstore" /></button>
+        <button nz-button [nzType]="view() === 'table' ? 'primary' : 'default'" aria-label="Table" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')"><nz-icon nzType="unordered-list" /></button>
+      </div>
+    </div>
+
+    <div class="stages" role="group" aria-label="Stage">
+      @for (tab of stageTabs(); track tab.value) {
+        <button type="button" [class.on]="selectedStage() === tab.value" [attr.aria-pressed]="selectedStage() === tab.value" (click)="selectedStage.set(tab.value)">{{ tab.label }} <span class="num">{{ tab.count }}</span></button>
+      }
+    </div>
+
+    <div class="select-bar" [class.active]="selectedIds().size">
+      <label nz-checkbox [nzChecked]="pageSelected()" (nzCheckedChange)="togglePage($event)">
+        {{ selectedIds().size ? selectedIds().size + ' selected' : 'Select this page' }}
+      </label>
+      @if (selectedIds().size) {
+        <button nz-button nzSize="small" nz-dropdown nzTrigger="click" [nzDropdownMenu]="moveMenu">Move to <nz-icon nzType="down" /></button>
+        <button nz-button nzSize="small" (click)="messageSelected()"><nz-icon nzType="message" />Message</button>
+        <button nz-button nzType="link" nzSize="small" (click)="clearSelection()">Clear</button>
+      }
+      <nz-dropdown-menu #moveMenu="nzDropdownMenu">
+        <ul nz-menu>
+          @for (move of moves; track move.value) {
+            <li nz-menu-item (click)="moveSelected(move.value)">{{ move.label }}</li>
+          }
+        </ul>
+      </nz-dropdown-menu>
+    </div>
+
+    @if (!rows().length) {
+      <div class="panel empty-state">
+        <nz-icon nzType="user" />
+        <h2>No one matches</h2>
+        <p>Try fewer filters, or another job.</p>
+        <button nz-button (click)="clear()">Clear filters</button>
+      </div>
+    } @else if (view() === 'cards') {
+      <ul class="cards">
+        @for (row of rows(); track row.person.id) {
+          <li class="panel" [class.picked]="selectedIds().has(row.person.id)">
+            <label nz-checkbox [nzChecked]="selectedIds().has(row.person.id)" (nzCheckedChange)="toggle([row.person.id], $event)" [attr.aria-label]="'Select ' + row.person.name"></label>
+            <app-avatar [name]="row.person.name" [size]="50" />
+            <div class="main">
+              <div class="title">
+                <a [routerLink]="['/admin/candidates', row.person.id]">{{ row.person.name }}</a>
+                <app-stage-tag [stage]="row.person.stage" />
+                @if (row.person.interview?.risk === 'high') {
+                  <span class="chip alert"><nz-icon nzType="warning" />Check the recording</span>
+                }
+              </div>
+              <p>{{ row.person.currentRole || 'New applicant' }}</p>
+              <ul class="facts">
+                <li><nz-icon nzType="solution" />{{ row.years }}</li>
+                @if (row.person.city) {
+                  <li><nz-icon nzType="environment" />{{ row.person.city }}</li>
+                }
+                @if (row.salary) {
+                  <li><nz-icon nzType="wallet" />{{ row.salary }}</li>
+                }
+                @if (row.person.noticePeriod) {
+                  <li><nz-icon nzType="clock-circle" />{{ row.person.noticePeriod }}</li>
+                }
+              </ul>
+              <ul class="chips">
+                @for (skill of row.skills; track skill.name) {
+                  <li class="chip" [class.match]="skill.match">{{ skill.name }}</li>
+                }
+              </ul>
+              <p class="muted small">Applied for {{ row.jobTitle }} from {{ row.person.source }}, {{ row.applied.toLowerCase() }}</p>
+            </div>
+            <div class="side">
+              <dl>
+                <div><dt>Test</dt><dd><app-score-badge [score]="row.person.testScore" /></dd></div>
+                <div><dt>Interview</dt><dd>
+                  @if (row.person.interview; as interview) {
+                    <app-score-badge [score]="interview.overall" />
+                  } @else {
+                    <span class="muted">–</span>
+                  }
+                </dd></div>
+                <div><dt>Resume</dt><dd class="num">{{ row.person.resumeMatch ? row.person.resumeMatch + '%' : '–' }}</dd></div>
+              </dl>
+              <app-flow-track [stage]="row.person.stage" />
+              <div class="actions">
+                @if (row.canShortlist) {
+                  <button nz-button nzType="primary" nzSize="small" (click)="shortlist(row.person)"><nz-icon nzType="star" />Shortlist</button>
+                }
+                <a nz-button nzSize="small" [routerLink]="['/admin/candidates', row.person.id]">Open report</a>
+                <a nz-button nzSize="small" routerLink="/admin/messages" [queryParams]="{ candidate: row.person.id }" [attr.aria-label]="'Message ' + row.person.name"><nz-icon nzType="message" /></a>
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <section class="panel table">
+        <nz-table #table [nzData]="rows()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="small" [nzScroll]="{ x: '780px' }">
+          <thead>
+            <tr><th nzWidth="36px"></th><th nzWidth="150px">Candidate</th>
+              @if (showJob()) {
+                <th nzWidth="112px">Job</th>
+              }
+              <th nzWidth="72px">Test</th><th nzWidth="80px">Interview</th><th nzWidth="52px">Flags</th><th nzWidth="88px">Expects</th><th nzWidth="158px">Stage</th><th nzWidth="76px">Applied</th></tr>
+          </thead>
+          <tbody>
+            @for (row of table.data; track row.person.id) {
+              <tr>
+                <td><label nz-checkbox [nzChecked]="selectedIds().has(row.person.id)" (nzCheckedChange)="toggle([row.person.id], $event)" [attr.aria-label]="'Select ' + row.person.name"></label></td>
+                <td><a [routerLink]="['/admin/candidates', row.person.id]">{{ row.person.name }}</a><span class="sub">{{ row.person.city }}, {{ row.years }}</span></td>
+                @if (showJob()) {
+                  <td>{{ row.jobTitle }}</td>
+                }
+                <td><app-score-badge [score]="row.person.testScore" /></td>
+                <td>
+                  @if (row.person.interview; as interview) {
+                    <app-score-badge [score]="interview.overall" />
+                  } @else {
+                    <span class="muted">Not yet</span>
+                  }
+                </td>
+                <td class="num">{{ row.person.interview?.flags?.length || '–' }}</td>
+                <td class="num">{{ helper.formatLakh(row.person.expectedCtc) }}</td>
+                <td><app-stage-tag [stage]="row.person.stage" /></td>
+                <td class="num">{{ row.person.appliedOn | date: 'd MMM' }}</td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
+      </section>
+    }
+
+    <nz-pagination [nzPageIndex]="page()" (nzPageIndexChange)="page.set($event)" [nzTotal]="found().length" [nzPageSize]="pageSize" nzHideOnSinglePage />
+  </div>
+</div>
+
+<app-message-dialog [(people)]="messaging" (sent)="clearSelection()" />

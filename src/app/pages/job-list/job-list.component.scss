@@ -1,0 +1,43 @@
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.bar input { width: 260px; background: var(--surface); }
+
+.tabs { display: flex; gap: 6px; }
+
+.tabs button {
+  flex: none;
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  span { margin-left: 4px; font-weight: 400; }
+  &:hover { color: var(--brand); }
+  &.on { border-color: var(--brand); color: var(--brand); }
+}
+
+.jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 16px; padding: 0; list-style: none; }
+.jobs > li { display: grid; align-content: space-between; gap: 16px; transition: box-shadow 0.2s; }
+.jobs > li:hover { box-shadow: var(--shadow-lift); }
+
+.top { display: flex; align-items: flex-start; gap: 14px; }
+.top button { margin: -4px -10px 0 -8px; padding: 4px 8px; }
+.about { flex: 1; min-width: 0; }
+.about a { color: var(--ink); }
+.about a:hover { color: var(--brand); }
+
+dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 12px 0; border-radius: 2px; background: var(--ground); }
+dl div { padding: 0 14px; border-left: 1px solid var(--line); }
+dl div:first-child { border-left: 0; }
+dt { color: var(--ink-soft); font-size: 12.5px; font-weight: 400; }
+dd { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: 0; }
+
+@media (max-width: 520px) {
+  .bar input { width: 100%; }
+  .tabs { overflow-x: auto; }
+  dl div { padding: 0 8px; }
+  dt { font-size: 11.5px; }
+}

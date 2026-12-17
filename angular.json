@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "hireflow-web": {
+    "jobiri-web": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -52,9 +52,15 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "**/*",
+                "input": "./node_modules/@ant-design/icons-angular/src/inline-svg/",
+                "output": "/assets/"
               }
             ],
             "styles": [
+              "./node_modules/ng-zorro-antd/ng-zorro-antd.variable.min.css",
               "src/styles.scss"
             ]
           },
@@ -63,8 +69,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "2MB",
+                  "maximumError": "3MB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -86,10 +92,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "hireflow-web:build:production"
+              "buildTarget": "jobiri-web:build:production"
             },
             "development": {
-              "buildTarget": "hireflow-web:build:development"
+              "buildTarget": "jobiri-web:build:development"
             }
           },
           "defaultConfiguration": "development"

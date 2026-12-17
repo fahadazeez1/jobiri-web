@@ -1,0 +1,95 @@
+@if (job(); as current) {
+  @if (current.status === 'draft') {
+    <p class="draft">Draft preview. Candidates can't see this page until you publish the job.</p>
+  } @else if (current.status === 'closed') {
+    <p class="draft">This job is closed. See the other open jobs below.</p>
+  }
+  <div class="layout">
+    <article>
+      <div class="title">
+        <app-job-icon [department]="current.department" [size]="68" />
+        <div>
+          <h1>{{ current.title }}</h1>
+          <p>{{ organisation }}, {{ current.department }} team</p>
+        </div>
+      </div>
+      <ul class="facts">
+        <li><nz-icon nzType="environment" />{{ current.location }}, {{ current.workMode }}</li>
+        <li><nz-icon nzType="clock-circle" />{{ current.employmentType }}</li>
+        <li><nz-icon nzType="solution" />{{ current.experience }}</li>
+        <li><nz-icon nzType="team" />{{ current.openings }} {{ current.openings === 1 ? 'opening' : 'openings' }}</li>
+      </ul>
+      <p class="lead">{{ current.description }}</p>
+
+      @if (current.responsibilities.length) {
+        <h2>What you'll do</h2>
+        <ul class="ticks">
+          @for (item of current.responsibilities; track item) {
+            <li><nz-icon nzType="check" />{{ item }}</li>
+          }
+        </ul>
+      }
+
+      <h2>What we're looking for</h2>
+      <ul class="ticks">
+        @for (item of current.requirements; track item) {
+          <li><nz-icon nzType="check" />{{ item }}</li>
+        }
+      </ul>
+
+      <h2>Skills</h2>
+      <ul class="chips">
+        @for (skill of current.skills; track skill) {
+          <li class="chip match">{{ skill }}</li>
+        }
+      </ul>
+
+      @if (current.perks.length) {
+        <h2>What you get</h2>
+        <ul class="perks">
+          @for (perk of current.perks; track perk) {
+            <li><nz-icon nzType="gift" />{{ perk }}</li>
+          }
+        </ul>
+      }
+    </article>
+
+    <aside class="panel">
+      <p class="muted small">Salary</p>
+      <p class="salary">{{ current.salary }}</p>
+      <p class="muted small">{{ applicants() }} people applied. {{ timing() }}</p>
+      @if (current.status !== 'closed') {
+        <div class="apply">
+          <a nz-button nzType="primary" nzSize="large" nzBlock [routerLink]="['/apply', current.id, 'verify']">Start application</a>
+          <button nz-button nzSize="large" [attr.aria-pressed]="saved()" aria-label="Save this job" (click)="toggleSaved()"><nz-icon nzType="heart" [nzTheme]="saved() ? 'fill' : 'outline'" /></button>
+        </div>
+        <p class="muted small">You get one attempt. Set aside about 30 quiet minutes.</p>
+      }
+      <h2>How hiring works</h2>
+      <ol>
+        @for (step of steps(); track step.id) {
+          <li><strong>{{ step.name }}</strong><span>{{ step.description }}</span></li>
+        }
+        <li><strong>Final decision</strong><span>Made by a person at {{ organisation }}.</span></li>
+      </ol>
+    </aside>
+  </div>
+
+  <section class="similar">
+    <h2>Other open jobs</h2>
+    <ul>
+      @for (other of similar(); track other.id) {
+        <li class="panel">
+          <app-job-icon [department]="other.department" [size]="42" />
+          <div><a [routerLink]="['/apply', other.id]">{{ other.title }}</a><span>{{ other.location }}, {{ other.workMode }}</span><span>{{ other.salary }}</span></div>
+        </li>
+      }
+    </ul>
+  </section>
+} @else {
+  <section class="panel">
+    <h1>This job is not available</h1>
+    <p class="muted">The link may be wrong, or the job may have closed.</p>
+    <a routerLink="/jobs">See all open jobs</a>
+  </section>
+}

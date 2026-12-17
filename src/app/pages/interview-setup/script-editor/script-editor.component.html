@@ -1,0 +1,98 @@
+<!-- preventDefault on a label stops it clicking the dropdown a second time, which would close it. -->
+<div class="assure" [class.mine]="!aiFollowUps()">
+  @if (aiFollowUps()) {
+    <p>The AI writes its own follow-up to {{ aiFollowUps() }} {{ aiFollowUps() === 1 ? 'question' : 'questions' }}. It says everything else in your words.</p>
+    <button nz-button nzSize="small" (click)="onlyMyWords()">Use only my words</button>
+  } @else {
+    <p><nz-icon nzType="check" /> Every question and follow-up is in your words. The AI adds none of its own.</p>
+  }
+</div>
+
+<div class="voice">
+  <label (click)="$event.preventDefault()"><span>Language</span><nz-select [ngModel]="script().language" (ngModelChange)="change({ language: $event })" [nzOptions]="languages" /></label>
+  <label (click)="$event.preventDefault()"><span>AI voice</span><nz-select [ngModel]="script().voice" (ngModelChange)="change({ voice: $event })" [nzOptions]="voices" /></label>
+  <label (click)="$event.preventDefault()"><span>Speaking speed</span><nz-select [ngModel]="script().speed" (ngModelChange)="change({ speed: $event })" [nzOptions]="speeds" /></label>
+  <label><span>Maximum length</span><span><nz-input-number [ngModel]="script().durationMinutes" (ngModelChange)="change({ durationMinutes: $event ?? 10 })" [nzMin]="2" [nzMax]="60" /> minutes</span></label>
+</div>
+
+<h3>Opening</h3>
+<label class="field">
+  <span>{{ mode() === 'phone' ? 'When they pick up, the AI says' : 'When they join, the AI says' }}</span>
+  <textarea nz-input rows="2" [ngModel]="script().greeting" (ngModelChange)="change({ greeting: $event })"></textarea>
+</label>
+<p class="small muted hint">Use {{ '{name}' }}, {{ '{job}' }} and {{ '{company}' }}. The AI fills them in.</p>
+<p class="locked"><nz-icon nzType="lock" /><span><strong>Always said next:</strong> {{ notice }}</span></p>
+
+<div class="heading">
+  <h3>Questions, in this order</h3>
+  @if (hasSuggestions()) {
+    <button nz-button [disabled]="suggesting()" (click)="suggest()">
+      @if (suggesting()) {
+        <app-dot-loader />
+      } @else {
+        <nz-icon nzType="bulb" />Suggest questions
+      }
+    </button>
+  }
+</div>
+<ol>
+  @for (question of script().questions; track question.id; let index = $index) {
+    <li>
+      <span class="number num">{{ index + 1 }}</span>
+      <div class="body">
+        <label class="field">
+          <span>The AI asks</span>
+          <textarea nz-input rows="2" [ngModel]="question.text" (ngModelChange)="editQuestion(question.id, { text: $event })" placeholder="Type your question"></textarea>
+        </label>
+        <label class="field">
+          <span>A good answer includes</span>
+          <textarea nz-input rows="2" [ngModel]="question.expected" (ngModelChange)="editQuestion(question.id, { expected: $event })" placeholder="The points you want to hear"></textarea>
+        </label>
+        <div class="choices">
+          <label (click)="$event.preventDefault()"><span>Then</span><nz-select [ngModel]="question.followUp" (ngModelChange)="editQuestion(question.id, { followUp: $event })" [nzOptions]="followUps" /></label>
+          <label (click)="$event.preventDefault()"><span>Time to answer</span><nz-select [ngModel]="question.answerSeconds" (ngModelChange)="editQuestion(question.id, { answerSeconds: $event })" [nzOptions]="answerTimes" /></label>
+          <label (click)="$event.preventDefault()"><span>Rates</span><nz-select [ngModel]="question.skillId" (ngModelChange)="editQuestion(question.id, { skillId: $event })" [nzOptions]="skills()" /></label>
+        </div>
+        @if (question.followUp === 'mine') {
+          <label class="field wide">
+            <span>My follow-up</span>
+            <input nz-input [ngModel]="question.followUpText" (ngModelChange)="editQuestion(question.id, { followUpText: $event })" placeholder="The AI asks this, word for word" />
+          </label>
+        }
+      </div>
+      <div class="order">
+        <button nz-button nzType="text" [disabled]="$first" [attr.aria-label]="'Move question ' + (index + 1) + ' up'" (click)="moveQuestion(index, -1)"><nz-icon nzType="arrow-up" /></button>
+        <button nz-button nzType="text" [disabled]="$last" [attr.aria-label]="'Move question ' + (index + 1) + ' down'" (click)="moveQuestion(index, 1)"><nz-icon nzType="arrow-down" /></button>
+        <button nz-button nzType="text" nzDanger [attr.aria-label]="'Remove question ' + (index + 1)" (click)="removeQuestion(question.id)"><nz-icon nzType="delete" /></button>
+      </div>
+    </li>
+  } @empty {
+    <li class="none muted">No questions yet. Add your own or start from suggestions.</li>
+  }
+</ol>
+<button nz-button nzType="dashed" (click)="addQuestion()"><nz-icon nzType="plus" />Add your own question</button>
+@if (longestMinutes() > script().durationMinutes) {
+  <p class="warn" role="status">If every answer uses its full time, this takes {{ longestMinutes() }} minutes. The limit is {{ script().durationMinutes }}, so some questions may be skipped.</p>
+}
+
+<h3>Closing</h3>
+<label class="field">
+  <span>After the last question, the AI says</span>
+  <textarea nz-input rows="2" [ngModel]="script().closing" (ngModelChange)="change({ closing: $event })"></textarea>
+</label>
+
+<h3>What the AI says when</h3>
+<div class="replies">
+  <label class="field">
+    <span>They are silent for <nz-input-number nzSize="small" [ngModel]="script().silenceSeconds" (ngModelChange)="change({ silenceSeconds: $event ?? 8 })" [nzMin]="3" [nzMax]="60" /> seconds</span>
+    <input nz-input [ngModel]="script().silenceReply" (ngModelChange)="change({ silenceReply: $event })" />
+  </label>
+  <label class="field">
+    <span>Their time to answer runs out</span>
+    <input nz-input [ngModel]="script().timeUpReply" (ngModelChange)="change({ timeUpReply: $event })" />
+  </label>
+  <label class="field">
+    <span>They ask something the AI can't answer</span>
+    <input nz-input [ngModel]="script().candidateQuestionReply" (ngModelChange)="change({ candidateQuestionReply: $event })" />
+  </label>
+</div>

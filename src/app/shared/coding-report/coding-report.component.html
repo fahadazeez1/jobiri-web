@@ -1,0 +1,21 @@
+@if (coding(); as result) {
+  <p>Scored <strong class="num">{{ result.score }}</strong> out of 10 in {{ result.minutesTaken }} {{ result.minutesTaken === 1 ? 'minute' : 'minutes' }}. The pass mark is {{ passMark() }}.</p>
+  @for (row of rows(); track row.answer.title) {
+    <article>
+      <header>
+        <h3>{{ row.answer.title }}</h3>
+        <span class="num">{{ row.answer.earned }} / {{ row.answer.marks }} marks</span>
+      </header>
+      <p class="prompt">{{ row.answer.prompt }}</p>
+      <div class="chips"><span class="chip" [class.alert]="row.copied" [class.good]="row.checked && !row.copied"><nz-icon [nzType]="row.copied ? 'warning' : 'code'" />{{ row.similar }}</span></div>
+      <div class="codes" [class.two]="comparing() === row.answer.title">
+        <div><h4>Their code</h4><app-code-editor [code]="row.answer.code" [readonly]="true" /></div>
+        @if (comparing() === row.answer.title) {
+          <div><h4>Expected answer</h4><app-code-editor [code]="row.answer.solution" [readonly]="true" /></div>
+        }
+      </div>
+      <button nz-button nzSize="small" class="no-print" (click)="compare(row.answer.title)">{{ comparing() === row.answer.title ? 'Hide the expected answer' : 'Compare with the expected answer' }}</button>
+      <app-test-results [run]="row.answer.run" />
+    </article>
+  }
+}

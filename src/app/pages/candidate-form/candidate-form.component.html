@@ -1,0 +1,24 @@
+@if (questions().length) {
+  <section class="panel">
+    <h1>A few questions first</h1>
+    <p class="muted">Applying as {{ draft().name }}, {{ draft().email }}. You can send this form once.</p>
+    <app-form-fields [questions]="questions()" [(values)]="values" [showErrors]="showErrors()" />
+    <button nz-button nzType="primary" nzSize="large" [disabled]="sending()" (click)="submit()">
+      @if (sending()) {
+        <app-dot-loader />
+      } @else {
+        Send my answers
+      }
+    </button>
+    <div class="demo-bar">
+      Prototype shortcuts:
+      <button nz-button nzSize="small" (click)="fillSample(true)">Fill good answers</button>
+      <button nz-button nzSize="small" (click)="fillSample(false)">Fill answers that don't qualify</button>
+    </div>
+  </section>
+} @else {
+  <section class="panel">
+    <h1>This form isn't ready yet</h1>
+    <p class="muted">The hiring team hasn't added questions. Please come back later.</p>
+  </section>
+}

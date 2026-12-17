@@ -1,0 +1,94 @@
+@if (!setup().questions.length) {
+  <section class="panel narrow">
+    <h1>This coding test isn't ready yet</h1>
+    <p class="muted">The hiring team hasn't added questions. Please come back later.</p>
+  </section>
+} @else {
+  @switch (phase()) {
+    @case ('intro') {
+      <section class="panel narrow">
+        <h1>Coding test</h1>
+        <ul>
+          <li>{{ setup().questions.length }} {{ setup().questions.length === 1 ? 'question' : 'questions' }} in {{ setup().minutes }} minutes, in JavaScript.</li>
+          <li>You need {{ passMark() }} out of 10 to go to the next step.</li>
+          <li>Run your code as often as you like. More tests run when you submit.</li>
+          <li>Write the code yourself. {{ setup().blockPaste ? 'Pasting is blocked, and we record every try.' : 'We record everything you paste.' }}</li>
+          <li>Stay on this tab. We record how many times you leave it.</li>
+        </ul>
+        <button nz-button nzType="primary" nzSize="large" (click)="start()">Start the coding test</button>
+      </section>
+    }
+    @case ('running') {
+      <div class="room" appPasteGuard [blockPaste]="setup().blockPaste" (caught)="onCaught($event)">
+        <div class="top">
+          <nav aria-label="Coding questions">
+            @for (item of setup().questions; track item.id) {
+              <button type="button" [class.current]="$index === index()" [attr.aria-current]="$index === index() ? 'true' : null" (click)="index.set($index)">{{ $index + 1 }}. {{ item.title }}</button>
+            }
+          </nav>
+          <p class="time num" [class.low]="secondsLeft() < 60" role="timer">{{ timeLeft() }}</p>
+        </div>
+
+        <div class="desk">
+          <section class="panel">
+            <h1>{{ question().title }}</h1>
+            <p class="muted small">{{ question().marks }} marks</p>
+            <p class="prompt">{{ question().prompt }}</p>
+            <h2>Examples</h2>
+            @for (test of examples(); track test.id) {
+              <dl><dt>Input</dt><dd>{{ test.input }}</dd><dt>Return</dt><dd>{{ test.expected }}</dd></dl>
+            }
+          </section>
+
+          <section class="work">
+            <app-code-editor [code]="code()" (codeChange)="write($event)" label="Your code" />
+            <div class="actions">
+              <button nz-button nzSize="large" [disabled]="running() || submitting()" (click)="runCode()">
+                @if (running()) {
+                  <app-dot-loader />
+                } @else {
+                  <nz-icon nzType="caret-right" />Run code
+                }
+              </button>
+              <button nz-button nzType="primary" nzSize="large" [disabled]="running() || submitting()" (click)="submit()">
+                @if (submitting()) {
+                  <app-dot-loader />
+                } @else {
+                  Submit all answers
+                }
+              </button>
+            </div>
+            @if (run(); as latest) {
+              <app-test-results [run]="latest" [hideSecrets]="true" />
+            } @else {
+              <p class="muted small">Run your code to check it against the examples.</p>
+            }
+          </section>
+        </div>
+
+        @if (warnings()) {
+          <p class="warn" role="status"><nz-icon nzType="warning" /> {{ warnings() }} {{ warnings() === 1 ? 'thing' : 'things' }} recorded so far, such as copying, pasting or leaving this tab. The hiring team will see this.</p>
+        }
+        <div class="demo-bar">
+          Prototype: your code runs in this browser.
+          <button nz-button nzSize="small" (click)="fill(true)">Fill correct code</button>
+          <button nz-button nzSize="small" (click)="fill(false)">Start again</button>
+        </div>
+      </div>
+    }
+    @case ('result') {
+      <section class="panel narrow result">
+        <p class="score"><app-score-badge [score]="result()?.score ?? 0" /></p>
+        @if (passed()) {
+          <h1>You passed the coding test</h1>
+          <p class="muted">The pass mark was {{ passMark() }}.</p>
+          <app-next-step />
+        } @else {
+          <h1>You didn't reach the pass mark this time</h1>
+          <p class="muted">The pass mark was {{ passMark() }}, so your application stops here. Thank you for your time.</p>
+          <a nz-button nzSize="large" [routerLink]="['/apply', jobId(), 'status']">See my application</a>
+        }
+      </section>
+    }
+  }
+}

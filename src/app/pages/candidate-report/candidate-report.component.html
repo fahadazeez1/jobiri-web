@@ -1,0 +1,266 @@
+@if (candidate(); as person) {
+  <a class="back no-print" routerLink="/admin/candidates" [queryParams]="{ job: person.jobId }"><nz-icon nzType="arrow-left" /> Candidates</a>
+
+  <section class="panel hero">
+    <div class="who">
+      <app-avatar [name]="person.name" [size]="76" />
+      <div>
+        <div class="name">
+          <h1>{{ person.name }}</h1>
+          <app-stage-tag [stage]="person.stage" />
+          @if (person.movedByAdmin) {
+            <span class="muted small">Last changed by you</span>
+          }
+        </div>
+        <p>{{ person.currentRole || 'New applicant' }}</p>
+        <ul class="facts">
+          <li><nz-icon nzType="file-text" />{{ job()?.title }}</li>
+          <li><nz-icon nzType="solution" />{{ helper.formatYears(person.experienceYears) }}</li>
+          @if (person.city) {
+            <li><nz-icon nzType="environment" />{{ person.city }}</li>
+          }
+          @if (person.noticePeriod) {
+            <li><nz-icon nzType="clock-circle" />{{ person.noticePeriod }}</li>
+          }
+          @if (person.expectedCtc !== null) {
+            <li><nz-icon nzType="wallet" />Expects {{ helper.formatLakh(person.expectedCtc) }}</li>
+          }
+          <li><nz-icon nzType="calendar" />Applied {{ person.appliedOn | date: 'd MMM y' }} from {{ person.source }}</li>
+        </ul>
+      </div>
+    </div>
+    <app-flow-track [stage]="person.stage" [labels]="true" />
+    <div class="actions no-print">
+      @if (canAdvance()) {
+        <button nz-button [nzType]="needsException() ? 'default' : 'primary'" [disabled]="saving()" (click)="confirmAdvance(person)">
+          @if (saving()) {
+            <app-dot-loader />
+          } @else {
+            {{ advanceLabel() }}
+          }
+        </button>
+      } @else if (person.stage === 'shortlisted') {
+        <button nz-button nzType="primary" [disabled]="saving()" (click)="select(person)">
+          @if (saving()) {
+            <app-dot-loader />
+          } @else {
+            Select candidate
+          }
+        </button>
+      }
+      <button nz-button (click)="scheduling.set(person)"><nz-icon nzType="calendar" />Schedule interview</button>
+      <a nz-button routerLink="/admin/messages" [queryParams]="{ candidate: person.id }"><nz-icon nzType="message" />Message</a>
+      <button nz-button (click)="print()"><nz-icon nzType="download" />Download report</button>
+      @if (person.stage !== 'not-selected') {
+        <button nz-button nzDanger class="last" (click)="confirmReject(person)">Not selected</button>
+      }
+    </div>
+  </section>
+
+  @if (recommendation(); as advice) {
+    <section class="advice" [class]="advice.tone">
+      <h2>{{ advice.title }}</h2>
+      <p>{{ advice.text }}</p>
+      @if (linkWaiting()) {
+        <button nz-button class="no-print" (click)="sendLinkNow(person)"><nz-icon nzType="mail" />Send the link now</button>
+      }
+    </section>
+  }
+
+  <div class="scores">
+    <div class="panel"><span>AI interview</span>
+      @if (person.interview; as interview) {
+        <app-score-badge [score]="interview.overall" />
+      } @else {
+        <strong class="muted">Not yet</strong>
+      }
+    </div>
+    <div class="panel"><span>Test</span><app-score-badge [score]="person.testScore" /></div>
+    @if (hasCoding()) {
+      <div class="panel"><span>Coding</span><app-score-badge [score]="person.coding?.score ?? null" /></div>
+    }
+    <div class="panel"><span>Resume match</span><strong class="num">{{ person.resumeMatch ? person.resumeMatch + '%' : 'Not checked' }}</strong></div>
+    <div class="panel"><span>Cheating flags</span><strong class="num" [class.risky]="flagCount()">{{ flagCount() || 'None' }}</strong></div>
+  </div>
+
+  @if (person.interview; as interview) {
+    <div class="split">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Interview ratings</h2>
+          <span class="overall"><app-score-badge [score]="interview.overall" /></span>
+        </div>
+        <ul class="ratings">
+          @for (rating of interview.ratings; track rating.skillId) {
+            <li>
+              <div class="line"><strong>{{ rating.name }}</strong><app-score-badge [score]="rating.score" /></div>
+              <div class="track"><span [class]="helper.scoreTone(rating.score)" [style.width.%]="rating.score * 10"></span></div>
+              <p class="muted small">{{ rating.evidence }}</p>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Recording</h2>
+        <div class="screen">
+          <nz-icon [nzType]="interview.mode === 'video' ? 'video-camera' : 'phone'" />
+          <span>{{ interview.mode === 'video' ? 'Video interview' : 'Phone interview' }}</span>
+          <small>Sample player. The prototype has no real recording.</small>
+        </div>
+        <div class="player">
+          <button nz-button nzShape="circle" [attr.aria-label]="playing() ? 'Pause' : 'Play'" (click)="playing.set(!playing())">
+            <nz-icon [nzType]="playing() ? 'pause' : 'caret-right'" />
+          </button>
+          <div class="track"><span class="played" [style.width.%]="progress()"></span></div>
+          <span class="num small">{{ helper.formatTime(position()) }} / {{ helper.formatTime(interview.durationSeconds) }}</span>
+        </div>
+        <h3>Cheating checks</h3>
+        <ul class="flags">
+          @for (flag of interview.flags; track flag.time) {
+            <li><span class="num">{{ flag.time }}</span><div><strong>{{ flag.label }}</strong><p class="muted small">{{ flag.detail }}</p></div></li>
+          } @empty {
+            <li class="clear"><nz-icon nzType="check-circle" /> Nothing unusual was detected</li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+
+  @if (person.testFlags.length) {
+    <section class="panel caught">
+      <h2>Caught during the tests</h2>
+      <ul class="flags">
+        @for (flag of person.testFlags; track $index) {
+          <li><span class="num">{{ flag.time }}</span><div><strong>{{ flag.label }}</strong><p class="muted small">{{ flag.detail }}</p></div></li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section class="panel tabs">
+    <nz-tabs [nzAnimated]="false">
+      @if (person.interview; as interview) {
+        <nz-tab nzTitle="Interview answers">
+          <ol class="answers">
+            @for (item of interview.answers; track item.question) {
+              <li [class.now]="playing() && currentAnswer() === $index">
+                <div class="line">
+                  <h3>{{ item.question }}</h3>
+                  <app-score-badge [score]="item.score" />
+                </div>
+                <blockquote>{{ item.answer }}</blockquote>
+                <p class="small"><strong>You expected:</strong> {{ item.expected }}</p>
+                <p class="small"><strong>Why this score:</strong> {{ item.note }}</p>
+                <button nz-button nzType="link" nzSize="small" class="no-print" (click)="jumpTo(item.startsAt)"><nz-icon nzType="play-circle" />Play from {{ helper.formatTime(item.startsAt) }}</button>
+              </li>
+            }
+          </ol>
+        </nz-tab>
+      }
+      <nz-tab nzTitle="Resume and details">
+        @if (person.skills.length) {
+          <div class="resume">
+            <div>
+              <h3>Experience</h3>
+              <ol class="history">
+                @for (item of person.workHistory; track item.company) {
+                  <li><strong>{{ item.role }}</strong><span>{{ item.company }}, {{ item.period }}</span><p>{{ item.summary }}</p></li>
+                } @empty {
+                  <li><strong>{{ person.currentRole || 'Not given' }}</strong><span>{{ helper.formatYears(person.experienceYears) }}</span></li>
+                }
+              </ol>
+              <h3>Skills</h3>
+              <ul class="chips">
+                @for (skill of skills(); track skill.name) {
+                  <li class="chip" [class.match]="skill.match">{{ skill.name }}</li>
+                }
+              </ul>
+              <p class="muted small key">Highlighted skills are the ones this job asks for.</p>
+            </div>
+            <dl>
+              <div><dt>Email</dt><dd>{{ person.email }}</dd></div>
+              <div><dt>Phone</dt><dd>{{ person.phone || 'Not given' }}</dd></div>
+              <div><dt>Education</dt><dd>{{ person.education || 'See resume' }}</dd></div>
+              <div><dt>Current salary</dt><dd>{{ helper.formatLakh(person.currentCtc) }}</dd></div>
+              <div><dt>Expected salary</dt><dd>{{ helper.formatLakh(person.expectedCtc) }}</dd></div>
+              <div><dt>Notice period</dt><dd>{{ person.noticePeriod }}</dd></div>
+            </dl>
+          </div>
+        } @else {
+          <p class="muted">No details yet. Candidates add them after they pass the test.</p>
+        }
+      </nz-tab>
+      @if (person.resumeReport; as report) {
+        <nz-tab nzTitle="Resume match">
+          <p>Scored <strong class="num">{{ report.score }}</strong> out of 10. The pass mark is {{ resumePassMark() }}.</p>
+          <div class="resume">
+            <app-resume-result [report]="report" />
+            <div><h3>What they sent</h3><blockquote class="sent">{{ report.text }}</blockquote></div>
+          </div>
+        </nz-tab>
+      }
+      @if (person.formAnswers.length) {
+        <nz-tab nzTitle="Form answers">
+          <dl class="form-answers">
+            @for (item of person.formAnswers; track $index) {
+              <div>
+                <dt>{{ item.question }}</dt>
+                <dd [class.bad]="!item.accepted">{{ item.answer }}
+                  @if (item.mustAnswer !== null) {
+                    <span class="chip" [class.good]="item.accepted" [class.alert]="!item.accepted">{{ item.accepted ? 'Must-have met' : 'You need: ' + item.mustAnswer }}</span>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </nz-tab>
+      }
+      @if (person.testAnswers.length) {
+        <nz-tab nzTitle="Test answers">
+          <p>Scored <strong class="num">{{ person.testScore }}</strong> out of 10. The pass mark is {{ testPassMark() }}.</p>
+          <ol class="test">
+            @for (item of person.testAnswers; track $index) {
+              <li>
+                <nz-icon [nzType]="item.isCorrect ? 'check-circle' : 'close-circle'" [class]="item.isCorrect ? 'good' : 'bad'" />
+                <div>
+                  <strong>{{ item.question }}</strong>
+                  @if (item.isCorrect) {
+                    <p>Answered <span class="good">{{ item.chosen }}</span></p>
+                  } @else {
+                    <p>Answered <span class="bad">{{ item.chosen ?? 'nothing' }}</span>. Correct: <span class="good">{{ item.correct }}</span></p>
+                  }
+                </div>
+                <span class="num muted">{{ item.isCorrect ? item.marks : 0 }} / {{ item.marks }}</span>
+              </li>
+            }
+          </ol>
+        </nz-tab>
+      }
+      @if (person.coding) {
+        <nz-tab nzTitle="Coding test"><app-coding-report [person]="person" /></nz-tab>
+      }
+      <nz-tab [nzTitle]="notesTitle()">
+        <div class="note-form no-print">
+          <textarea nz-input rows="2" [(ngModel)]="note" placeholder="Write a note for your team" aria-label="Note"></textarea>
+          <button nz-button nzType="primary" [disabled]="helper.isEmpty(note())" (click)="addNote()">Add note</button>
+        </div>
+        <ul class="notes">
+          @for (item of notes(); track item.at) {
+            <li><app-avatar [name]="item.author" [size]="34" /><div><strong>{{ item.author }}</strong> <span class="muted small">{{ item.when }}</span><p>{{ item.text }}</p></div></li>
+          } @empty {
+            <li class="muted">No notes yet. Candidates never see these.</li>
+          }
+        </ul>
+      </nz-tab>
+    </nz-tabs>
+  </section>
+} @else {
+  <section class="panel">
+    <h1>Candidate not found</h1>
+    <p class="muted">The link may be wrong, or the demo data was reset.</p>
+    <a routerLink="/admin/candidates">Back to candidates</a>
+  </section>
+}
+
+<app-schedule-interview [(candidate)]="scheduling" />

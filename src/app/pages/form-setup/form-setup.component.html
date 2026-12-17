@@ -1,0 +1,94 @@
+<div class="page-head">
+  <div>
+    <h1>Form questions</h1>
+    <p>{{ job()?.title }}. Ask anything you need to know. Set a must-have answer to stop people who don't qualify.</p>
+  </div>
+  <div class="actions">
+    <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
+    <button nz-button nzType="primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-dot-loader />
+      } @else {
+        Save form
+      }
+    </button>
+  </div>
+</div>
+
+<div class="builder">
+  <div>
+    <ol>
+      @for (row of rows(); track row.question.id; let index = $index) {
+        <li class="panel">
+          <div class="first">
+            <span class="num">{{ index + 1 }}</span>
+            <input nz-input [ngModel]="row.question.label" (ngModelChange)="edit(row.question.id, { label: $event })" placeholder="What do you want to ask?" [attr.aria-label]="'Question ' + (index + 1)" />
+            <div class="order">
+              <button nz-button nzType="text" aria-label="Move up" [disabled]="$first" (click)="move(index, -1)"><nz-icon nzType="arrow-up" /></button>
+              <button nz-button nzType="text" aria-label="Move down" [disabled]="$last" (click)="move(index, 1)"><nz-icon nzType="arrow-down" /></button>
+              <button nz-button nzType="text" nzDanger aria-label="Delete question" (click)="remove(row.question.id)"><nz-icon nzType="delete" /></button>
+            </div>
+          </div>
+
+          @if (row.hasOptions) {
+            <div class="options">
+              @for (option of row.question.options; track $index) {
+                <div>
+                  <input nz-input [ngModel]="option" (ngModelChange)="setOption(row.question, $index, $event)" [placeholder]="'Option ' + ($index + 1)" [attr.aria-label]="'Option ' + ($index + 1)" />
+                  <button nz-button nzType="text" [attr.aria-label]="'Remove option ' + ($index + 1)" (click)="removeOption(row.question, $index)"><nz-icon nzType="close" /></button>
+                </div>
+              }
+              @if (row.question.options.length < maxOptions) {
+                <button nz-button nzType="link" (click)="edit(row.question.id, { options: row.question.options.concat('') })"><nz-icon nzType="plus" />Add option</button>
+              }
+            </div>
+          }
+
+          <div class="rules">
+            <label nz-checkbox [nzDisabled]="row.question.mustAnswer !== null" [ngModel]="row.question.required" (ngModelChange)="edit(row.question.id, { required: $event })">Required</label>
+            @if (row.mustOptions.length) {
+              <nz-select [ngModel]="row.question.mustAnswer" (ngModelChange)="setMust(row.question.id, $event)" [nzOptions]="row.mustOptions" aria-label="Must-have answer" />
+            }
+            @if (row.question.mustAnswer !== null) {
+              <span class="chip hot">Any other answer stops the application</span>
+            }
+            @if (row.problem) {
+              <span class="problem">{{ row.problem }}</span>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="panel">
+          <h2>No questions yet</h2>
+          <p class="muted">Pick a type below, or start from a suggestion.</p>
+        </li>
+      }
+    </ol>
+
+    <section class="panel add">
+      <h2>Add a question</h2>
+      <div class="actions">
+        @for (type of types; track type.value) {
+          <button nz-button (click)="add(type.value)"><nz-icon [nzType]="type.icon" />{{ type.label }}</button>
+        }
+      </div>
+      @if (suggestions().length) {
+        <h3>Suggestions</h3>
+        <div class="actions">
+          @for (item of suggestions(); track item.id) {
+            <button nz-button nzType="dashed" (click)="addSuggestion(item)"><nz-icon nzType="plus" />{{ item.label }}</button>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <aside class="panel">
+    <h2>What candidates see</h2>
+    @if (setup().questions.length) {
+      <app-form-fields [questions]="setup().questions" [(values)]="preview" />
+    } @else {
+      <p class="muted">Your form appears here as you build it.</p>
+    }
+  </aside>
+</div>

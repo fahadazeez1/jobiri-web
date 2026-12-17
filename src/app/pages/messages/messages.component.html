@@ -1,0 +1,76 @@
+<h1 class="title">Messages</h1>
+
+<div class="inbox">
+  <aside aria-label="Chats">
+    <input nz-input type="search" [(ngModel)]="search" placeholder="Search people" aria-label="Search people" />
+    <ul>
+      @for (chat of chats(); track chat.person.id) {
+        <li>
+          <button type="button" [class.on]="chat.person.id === openId()" [class.unread]="chat.unread" (click)="openId.set(chat.person.id)">
+            <app-avatar [name]="chat.person.name" [size]="42" />
+            <span class="text">
+              <span class="line"><strong>{{ chat.person.name }}</strong><small>{{ chat.when }}</small></span>
+              <span class="preview">{{ chat.preview }}</span>
+            </span>
+          </button>
+        </li>
+      } @empty {
+        <li class="muted none">No chats found.</li>
+      }
+    </ul>
+  </aside>
+
+  @if (person(); as open) {
+    <section class="chat">
+      <header>
+        <app-avatar [name]="open.name" [size]="42" />
+        <div><h2>{{ open.name }}</h2><span class="muted small">{{ jobTitle() }}</span></div>
+        <button nz-button (click)="scheduling.set(open)"><nz-icon nzType="calendar" />Schedule</button>
+      </header>
+      <div class="thread" role="log">
+        @for (message of thread(); track $index) {
+          <div class="bubble" [class.mine]="message.from === 'hr'">
+            <p>{{ message.text }}</p>
+            <small>{{ message.when }}</small>
+          </div>
+        } @empty {
+          <div class="empty-state"><nz-icon nzType="message" /><h2>Start the chat</h2><p>Write to {{ open.name }}, or pick a ready-made message below.</p></div>
+        }
+        <span #threadEnd></span>
+      </div>
+      <div class="write">
+        <div class="chips">
+          @for (template of templates; track template.label) {
+            <button nz-button nzSize="small" (click)="draft.set(template.value)">{{ template.label }}</button>
+          }
+        </div>
+        <div class="box">
+          <textarea nz-input rows="2" [(ngModel)]="draft" (keydown.enter)="onEnter($event)" placeholder="Write a message" aria-label="Message"></textarea>
+          <button nz-button nzType="primary" nzSize="large" aria-label="Send" [disabled]="helper.isEmpty(draft())" (click)="send()"><nz-icon nzType="send" /></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="about" aria-label="About this person">
+      <app-stage-tag [stage]="open.stage" />
+      <app-flow-track [stage]="open.stage" />
+      <dl>
+        <div><dt>Role</dt><dd>{{ open.currentRole || 'Not given' }}</dd></div>
+        <div><dt>Experience</dt><dd>{{ helper.formatYears(open.experienceYears) }}</dd></div>
+        <div><dt>Notice period</dt><dd>{{ open.noticePeriod || 'Not given' }}</dd></div>
+        <div><dt>Expected salary</dt><dd>{{ helper.formatLakh(open.expectedCtc) }}</dd></div>
+        <div><dt>Test</dt><dd><app-score-badge [score]="open.testScore" /></dd></div>
+        @if (open.interview; as interview) {
+          <div><dt>AI interview</dt><dd><app-score-badge [score]="interview.overall" /></dd></div>
+        }
+      </dl>
+      <a nz-button nzBlock [routerLink]="['/admin/candidates', open.id]">Open report</a>
+    </section>
+  } @else {
+    <section class="chat empty-state"><nz-icon nzType="message" /><h2>Choose a chat</h2></section>
+  }
+</div>
+
+<p class="demo-bar">Prototype: these chats are samples, and nothing you send leaves this browser.</p>
+
+<app-schedule-interview [(candidate)]="scheduling" />

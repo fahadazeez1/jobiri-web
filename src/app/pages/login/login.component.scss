@@ -1,0 +1,11 @@
+:host { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 100vh; background: var(--surface); }
+main { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; }
+.brand { display: none; margin-bottom: 26px; }
+section { width: 100%; max-width: 400px; }
+form { margin-top: 24px; }
+.foot { margin-top: 22px; color: var(--ink-soft); }
+
+@media (max-width: 900px) {
+  :host { grid-template-columns: minmax(0, 1fr); }
+  .brand { display: block; }
+}

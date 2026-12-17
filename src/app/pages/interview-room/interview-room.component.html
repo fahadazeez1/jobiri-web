@@ -1,0 +1,102 @@
+@if (!draft().candidateId) {
+  <section class="panel narrow">
+    <h1>Your interview isn't open yet</h1>
+    <p class="muted">It opens after you pass the test and add your details.</p>
+    <a nz-button nzType="primary" nzSize="large" [routerLink]="['/apply', jobId(), 'verify']">Start from the beginning</a>
+  </section>
+} @else if (phase() === 'setup') {
+  <section class="panel narrow">
+    <h1>Get ready for your interview</h1>
+    <p class="muted">{{ script().questions.length }} main questions, up to {{ script().durationMinutes }} minutes. You will talk with an AI, and it may ask follow-ups.</p>
+
+    @if (setup().modes.length > 1) {
+      <fieldset>
+        <legend>How do you want to talk?</legend>
+        <label [class.chosen]="mode() === 'video'">
+          <input type="radio" name="mode" [checked]="mode() === 'video'" (change)="mode.set('video')" />
+          <span><strong>Video</strong><small>In this browser, now</small></span>
+        </label>
+        <label [class.chosen]="mode() === 'phone'">
+          <input type="radio" name="mode" [checked]="mode() === 'phone'" (change)="mode.set('phone')" />
+          <span><strong>Phone</strong><small>We call {{ draft().phone }}</small></span>
+        </label>
+      </fieldset>
+    }
+
+    @if (mode() === 'video') {
+      <div class="preview">
+        @if (stream()) {
+          <video #selfView autoplay playsinline [muted]="true"></video>
+        } @else {
+          <nz-icon nzType="video-camera" />
+          <button nz-button (click)="turnOnCamera()">Test camera and microphone</button>
+        }
+      </div>
+      @if (stream()) {
+        <p class="ok"><nz-icon nzType="check-circle" /> Your camera and microphone work</p>
+      }
+      @if (deviceError()) {
+        <p class="warn" role="alert">{{ deviceError() }}</p>
+      }
+    }
+
+    <ul>
+      <li>Sit somewhere quiet, alone, with good light.</li>
+      <li>Keep this window open. Leaving it is flagged for the hiring team.</li>
+      <li>Take your time. Pauses do not lower your score.</li>
+    </ul>
+    <button nz-button nzType="primary" nzSize="large" nzBlock (click)="start()">{{ mode() === 'video' ? 'Join the interview' : 'Call me now' }}</button>
+    <p class="demo-bar">Prototype: nothing is recorded or uploaded. Sample answers are typed for you, and the AI uses your browser's voice.</p>
+  </section>
+} @else {
+  <div class="room">
+    <section class="stage">
+      <div class="call-bar">
+        <span><i></i>{{ mode() === 'video' ? 'Recording' : 'On call' }}</span>
+        <span class="num">{{ elapsed() }}</span>
+      </div>
+      <div class="ai" [class.talking]="speaker() === 'ai'">
+        <div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
+        <strong>AI interviewer</strong>
+        <span role="status">{{ status() }}</span>
+        @if (speaker() === 'candidate' && answerLimit()) {
+          <small>You have up to {{ answerLimit() }} seconds</small>
+        }
+      </div>
+      @if (mode() === 'video') {
+        <div class="self" [class.talking]="speaker() === 'candidate'">
+          @if (stream()) {
+            <video #selfView autoplay playsinline [muted]="true"></video>
+          } @else {
+            <nz-icon nzType="user" />
+          }
+          <small>{{ draft().name }}</small>
+        </div>
+      } @else {
+        <p class="dialled"><nz-icon nzType="phone" /> {{ draft().phone }}</p>
+      }
+      <div class="controls">
+        <button nz-button nzSize="large" (click)="toggleVoice()"><nz-icon nzType="sound" />{{ voiceOn() ? 'Turn AI voice off' : 'Turn AI voice on' }}</button>
+        <button nz-button nzType="primary" nzDanger nzSize="large" (click)="finish()">End interview</button>
+      </div>
+    </section>
+
+    <section class="panel transcript">
+      <div class="panel-head">
+        <h2>Transcript</h2>
+        @if (questionNumber()) {
+          <span class="muted small">Question {{ questionNumber() }} of {{ script().questions.length }}</span>
+        }
+      </div>
+      <div class="lines">
+        @for (line of lines(); track $index) {
+          <div [class.mine]="line.speaker === 'candidate'">
+            <small>{{ line.speaker === 'ai' ? 'AI interviewer' : 'You' }}</small>
+            <p>{{ line.text }}</p>
+          </div>
+        }
+        <span #transcriptEnd></span>
+      </div>
+    </section>
+  </div>
+}

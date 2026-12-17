@@ -1,0 +1,133 @@
+<div class="page-head">
+  <div>
+    <h1>{{ greeting }}, {{ firstName }}</h1>
+    <p>{{ dayLine() }}</p>
+  </div>
+  <div class="actions">
+    <a nz-button routerLink="/admin/reports"><nz-icon nzType="bar-chart" />Reports</a>
+    <a nz-button routerLink="/admin/pipeline"><nz-icon nzType="project" />Open pipeline</a>
+  </div>
+</div>
+
+<section class="panel flow">
+  <div class="panel-head">
+    <h2>From applied to shortlisted</h2>
+    <nz-select [(ngModel)]="selectedJobId" [nzOptions]="jobOptions()" aria-label="Job" />
+  </div>
+  <app-flow-ribbon [stages]="stages()" />
+  <p class="more">
+    <a routerLink="/admin/pipeline" [queryParams]="jobParams()">Open in pipeline</a>
+    <a routerLink="/admin/candidates" [queryParams]="jobParams()">See all candidates</a>
+  </p>
+</section>
+
+<div class="tiles">
+  @for (tile of tiles(); track tile.label) {
+    <app-stat-tile [label]="tile.label" [value]="tile.value" [note]="tile.note" [icon]="tile.icon" [trend]="tile.trend" />
+  }
+</div>
+
+<div class="two">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>New applicants each day</h2>
+        <p class="muted small">Last {{ trendDays }} days. The last {{ week }} are darker.</p>
+      </div>
+    </div>
+    <app-column-chart [points]="trend()" label="New applicants each day" [labelEvery]="5" [mutedBefore]="trendDays - week" [height]="210" />
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Interviews today</h2>
+      <a routerLink="/admin/interviews">Open calendar</a>
+    </div>
+    <ul class="meetings">
+      @for (meeting of today(); track meeting.id) {
+        <li>
+          <span class="time num">{{ meeting.time }}</span>
+          <app-avatar [name]="meeting.candidate.name" [size]="38" />
+          <div>
+            <a [routerLink]="['/admin/candidates', meeting.candidateId]">{{ meeting.candidate.name }}</a>
+            <span>{{ meeting.round }} with {{ meeting.interviewer }}</span>
+          </div>
+          <span class="chip">{{ meeting.mode }}</span>
+        </li>
+      } @empty {
+        <li class="muted">No interviews today.</li>
+      }
+    </ul>
+  </section>
+</div>
+
+<div class="three">
+  <section class="panel">
+    <div class="panel-head"><h2>Needs your attention</h2></div>
+    <ul class="todo">
+      @for (item of attention(); track item.title + item.detail) {
+        <li>
+          <nz-icon [nzType]="item.icon" />
+          <div>
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.detail }}</span>
+          </div>
+          <a nz-button nzSize="small" [routerLink]="item.link" [queryParams]="item.params">{{ item.action }}</a>
+        </li>
+      } @empty {
+        <li class="muted">Nothing is waiting for you.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Where applicants find you</h2></div>
+    <app-bar-list [points]="sources()" />
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Recent activity</h2></div>
+    <app-activity-feed [items]="activities()" />
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Live jobs</h2>
+    <a routerLink="/admin/jobs">Manage jobs</a>
+  </div>
+  <nz-table #table [nzData]="jobRows()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="middle" [nzScroll]="{ x: '820px' }">
+    <thead>
+      <tr>
+        <th>Job</th>
+        <th nzAlign="right">Applied</th>
+        <th nzAlign="right">Passed test</th>
+        <th nzAlign="right">Interviewed</th>
+        <th nzAlign="right">Shortlisted</th>
+        <th nzAlign="right">To hire</th>
+        <th>Closing</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of table.data; track row.job.id) {
+        <tr>
+          <td>
+            <div class="job">
+              <app-job-icon [department]="row.job.department" [size]="36" />
+              <div>
+                <a routerLink="/admin/pipeline" [queryParams]="{ job: row.job.id }">{{ row.job.title }}</a>
+                <span>{{ row.job.location }}, {{ row.job.workMode }}</span>
+              </div>
+            </div>
+          </td>
+          <td nzAlign="right" class="num">{{ row.took }}</td>
+          <td nzAlign="right" class="num">{{ row.passed }}</td>
+          <td nzAlign="right" class="num">{{ row.interviewed }}</td>
+          <td nzAlign="right" class="num"><strong>{{ row.shortlisted }}</strong></td>
+          <td nzAlign="right" class="num">{{ row.job.openings }}</td>
+          <td><span class="chip" [class.hot]="row.closingSoon">{{ row.closes }}</span></td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+</section>
