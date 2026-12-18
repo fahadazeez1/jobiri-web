@@ -9,7 +9,7 @@ import { FollowUpType, InterviewQuestion } from '../../../core/models/interview-
 import { InterviewMode } from '../../../core/models/interview-result.model';
 import { InterviewScript, SpeechSpeed } from '../../../core/models/interview-script.model';
 import { LookupItem } from '../../../core/models/lookup-item.model';
-import { InterviewScriptService } from '../../../core/services/interview-script.service';
+import { INTRO_QUESTION, InterviewScriptService } from '../../../core/services/interview-script.service';
 import { MasterLookupService } from '../../../core/services/master-lookup.service';
 import { WriteQuestions } from '../../../shared/write-questions/write-questions.component';
 
@@ -31,6 +31,7 @@ export class ScriptEditor {
   readonly skills = input.required<LookupItem[]>();
 
   protected readonly notice = computed(() => this.scriptService.notice(this.recorded()));
+  protected readonly introQuestion = INTRO_QUESTION.text;
   protected readonly languages = this.masterLookupService.getLookup('language');
   protected readonly voices = this.masterLookupService.getLookup('voice');
   protected readonly speeds: { label: string; value: SpeechSpeed }[] = [

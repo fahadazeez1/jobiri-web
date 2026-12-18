@@ -71,6 +71,8 @@ export class InterviewRoom {
   private readonly setup = computed(() => this.jobService.getInterviewSetup(this.jobId()));
   /** Only the video script is used until phone calls are connected. */
   protected readonly script = computed(() => this.setup().scripts.video);
+  /** HR's questions and the introduction the AI always asks first. */
+  protected readonly questionCount = computed(() => this.script().questions.length + 1);
   private readonly checks = computed(() => new Set(this.setup().integrityChecks));
   protected readonly checkText = computed(() => Object.keys(CHECK_TEXTS).filter((check) => this.checks().has(check)).map((check) => CHECK_TEXTS[check]).join(', '));
   protected readonly recorded = computed(() => this.jobService.recordsVideo(this.jobId()));

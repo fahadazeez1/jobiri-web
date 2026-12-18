@@ -129,6 +129,8 @@ nz-input-otp .ant-input.ant-input { width: var(--control); padding: 0; text-alig
 .ant-dropdown-menu { padding: 7px; border: 1px solid #f1f1f1; border-radius: 2px; box-shadow: var(--shadow-lift); }
 .ant-dropdown-menu-item { padding: 8px 10px; border-radius: 2px; }
 .ant-dropdown-menu-item:hover { background: #f5f5ff; color: var(--brand); }
+/* Stretches a link over its whole row. Without this, only the words open the page. */
+.ant-dropdown-menu-item a::after { content: ''; position: absolute; inset: 0; }
 
 /* Forms, pop-ups, tables and tabs */
 .ant-form-vertical .ant-form-item-label > label { font-weight: 500; }

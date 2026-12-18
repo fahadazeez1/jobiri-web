@@ -45,6 +45,12 @@
       </nz-form-control>
     </nz-form-item>
     <nz-form-item>
+      <nz-form-label nzFor="level">Level</nz-form-label>
+      <nz-form-control nzErrorTip="Choose a level. The AI makes its questions easier or harder from it">
+        <nz-select nzId="level" formControlName="level" [nzOptions]="jobLevels" nzPlaceHolder="Choose a level" />
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
       <nz-form-label nzFor="salary">Salary range (optional)</nz-form-label>
       <nz-form-control>
         <input nz-input id="salary" formControlName="salary" placeholder="₹10–16 lakh a year" />

@@ -5,6 +5,17 @@ import { InterviewQuestion } from '../models/interview-question.model';
 import { InterviewScript } from '../models/interview-script.model';
 import { ScriptLine } from '../models/script-line.model';
 
+/** Always the first question, before HR's. jobiri-agent has the same words in INTRO_QUESTION. */
+export const INTRO_QUESTION: InterviewQuestion = {
+  id: 'intro',
+  text: 'First, please introduce yourself. Tell me about your studies, your work so far, and what you are good at.',
+  skillId: 'introduction',
+  expected: 'Their name, their studies or work so far, their main skills, and what kind of work they want.',
+  followUp: 'none',
+  followUpText: '',
+  answerSeconds: 90,
+};
+
 @Injectable({ providedIn: 'root' })
 export class InterviewScriptService {
   /** Always spoken after the greeting. jobiri-agent has the same sentences. */
@@ -18,6 +29,7 @@ export class InterviewScriptService {
     return [
       { kind: 'greeting', text: fill(script.greeting), answerSeconds: null },
       { kind: 'notice', text: this.notice(recorded), answerSeconds: null },
+      { kind: 'intro', text: INTRO_QUESTION.text, answerSeconds: INTRO_QUESTION.answerSeconds },
       ...script.questions.flatMap((question) => this.questionLines(question, fill)),
       { kind: 'closing', text: fill(script.closing), answerSeconds: null },
     ];

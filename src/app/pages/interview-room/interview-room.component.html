@@ -7,7 +7,7 @@
 } @else if (phase() === 'setup') {
   <section class="panel narrow">
     <h1>Get ready for your interview</h1>
-    <p class="muted">{{ script().questions.length }} main questions, up to {{ script().durationMinutes }} minutes. You will talk with an AI, and it may ask follow-ups.</p>
+    <p class="muted">An introduction and {{ script().questions.length }} main questions, up to {{ script().durationMinutes }} minutes. You will talk with an AI, and it may ask follow-ups.</p>
 
     <div class="preview">
       @if (stream()) {
@@ -96,7 +96,7 @@
       <div class="panel-head">
         <h2>Transcript</h2>
         @if (call.questionNumber()) {
-          <span class="muted small">Question {{ call.questionNumber() }} of {{ script().questions.length }}</span>
+          <span class="muted small">Question {{ call.questionNumber() }} of {{ questionCount() }}</span>
         }
       </div>
       <div class="lines">

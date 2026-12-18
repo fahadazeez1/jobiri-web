@@ -1,4 +1,4 @@
-export type ScriptLineKind = 'greeting' | 'notice' | 'question' | 'follow-up' | 'ai-follow-up' | 'closing';
+export type ScriptLineKind = 'greeting' | 'notice' | 'intro' | 'question' | 'follow-up' | 'ai-follow-up' | 'closing';
 
 export interface ScriptLine {
   kind: ScriptLineKind;

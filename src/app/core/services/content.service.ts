@@ -5,7 +5,7 @@ import { AppContent, Lookups } from '../models/app-content.model';
 
 const EMPTY_LOOKUPS: Lookups = {
   department: [], workMode: [], employmentType: [], experience: [], skill: [], language: [], noticePeriod: [], integrityCheck: [], voice: [],
-  source: [], city: [], perk: [], interviewer: [], interviewRound: [], meetingMode: [],
+  source: [], city: [], perk: [], interviewer: [], interviewRound: [], meetingMode: [], jobLevel: [],
 };
 const EMPTY: AppContent = {
   lookups: EMPTY_LOOKUPS, plans: [], invoices: [], messageTemplates: [], codingLibrary: [], suggestedFormQuestions: [],

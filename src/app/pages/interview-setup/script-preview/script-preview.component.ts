@@ -13,6 +13,7 @@ const FALLBACK_MS = 1500;
 const LABELS: Record<ScriptLineKind, string> = {
   greeting: 'Opening',
   notice: 'Always said',
+  intro: 'Always asked first',
   question: 'Question',
   'follow-up': 'Your follow-up',
   'ai-follow-up': "AI's own follow-up (example)",

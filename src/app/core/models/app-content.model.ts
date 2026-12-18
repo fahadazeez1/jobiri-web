@@ -8,7 +8,7 @@ import { Plan } from './plan.model';
 
 export type LookupType =
   | 'department' | 'workMode' | 'employmentType' | 'experience' | 'skill' | 'language' | 'noticePeriod' | 'integrityCheck' | 'voice'
-  | 'source' | 'city' | 'perk' | 'interviewer' | 'interviewRound' | 'meetingMode';
+  | 'source' | 'city' | 'perk' | 'interviewer' | 'interviewRound' | 'meetingMode' | 'jobLevel';
 
 export type Lookups = Record<LookupType, LookupItem[]>;
 

@@ -8,6 +8,7 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { catchError, finalize, map, of, switchMap } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
+import { JobLevel } from '../../core/models/job-level.model';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
 import { MasterLookupService } from '../../core/services/master-lookup.service';
@@ -30,6 +31,7 @@ export class JobCreate {
   protected readonly workModes = this.masterLookupService.getLookup('workMode');
   protected readonly employmentTypes = this.masterLookupService.getLookup('employmentType');
   protected readonly experienceLevels = this.masterLookupService.getLookup('experience');
+  protected readonly jobLevels = this.masterLookupService.getLookup('jobLevel');
   protected readonly skills = this.masterLookupService.getLookup('skill');
   protected readonly perks = this.masterLookupService.getLookup('perk');
   protected readonly loading = signal(false);
@@ -42,6 +44,8 @@ export class JobCreate {
     workMode: ['Hybrid', [Validators.required]],
     employmentType: ['Full-time', [Validators.required]],
     experience: ['2–5 years', [Validators.required]],
+    // No default, so HR always chooses. The AI's questions get easier or harder from it.
+    level: [null as JobLevel | null, [Validators.required]],
     salary: [''],
     openings: [1, [Validators.required]],
     perks: [[] as string[]],
@@ -58,6 +62,7 @@ export class JobCreate {
       workMode: 'Hybrid',
       employmentType: 'Full-time',
       experience: '2–5 years',
+      level: 'mid',
       salary: '₹12–18 lakh a year',
       openings: 2,
       perks: ['Health cover', 'Learning budget', 'Flexible hours'],

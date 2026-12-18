@@ -1,4 +1,5 @@
 import { FlowStep } from './flow-step.model';
+import { JobLevel } from './job-level.model';
 
 export type JobStatus = 'live' | 'draft' | 'closed';
 
@@ -10,6 +11,8 @@ export interface Job {
   workMode: string;
   employmentType: string;
   experience: string;
+  /** Empty for jobs posted before the level was asked. */
+  level?: JobLevel | null;
   salary: string;
   status: JobStatus;
   postedOn: string | null;
