@@ -9,6 +9,7 @@ import { CodingSetup } from '../models/coding-setup.model';
 import { FormQuestion } from '../models/form-question.model';
 import { FormSetup } from '../models/form-setup.model';
 import { FlowStep, FlowStepType } from '../models/flow-step.model';
+import { InterviewMode } from '../models/interview-result.model';
 import { InterviewScript } from '../models/interview-script.model';
 import { InterviewSetup } from '../models/interview-setup.model';
 import { Job, JobStatus } from '../models/job.model';
@@ -131,8 +132,18 @@ export class JobService {
     return this.setups().interview[jobId] ?? EMPTY_INTERVIEW;
   }
 
+  /** Older jobs could have both ways on. They stay on video until HR chooses. */
+  modeOf({ modes }: InterviewSetup): InterviewMode {
+    return modes.includes('phone') && !modes.includes('video') ? 'phone' : 'video';
+  }
+
+  interviewMode(jobId: string): InterviewMode {
+    return this.modeOf(this.getInterviewSetup(jobId));
+  }
+
+  /** Phone calls are never recorded. */
   recordsVideo(jobId: string): boolean {
-    return this.getInterviewSetup(jobId).recordVideo !== false;
+    return this.interviewMode(jobId) === 'video' && this.getInterviewSetup(jobId).recordVideo !== false;
   }
 
   saveInterviewSetup(setup: InterviewSetup): Observable<boolean> {
@@ -237,7 +248,8 @@ export class JobService {
       return `${questions.length} coding ${questions.length === 1 ? 'question' : 'questions'}, ${minutes} minutes`;
     }
     if (step.type === 'ai-interview') {
-      return `Up to ${this.getInterviewSetup(jobId).scripts.video.durationMinutes} minutes by video`;
+      const mode = this.interviewMode(jobId);
+      return `Up to ${this.getInterviewSetup(jobId).scripts[mode].durationMinutes} minutes by ${mode}`;
     }
     return step.description;
   }

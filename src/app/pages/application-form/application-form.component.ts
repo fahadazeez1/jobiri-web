@@ -46,11 +46,14 @@ export class ApplicationForm {
   protected readonly noticePeriods = this.masterLookupService.getLookup('noticePeriod');
   protected readonly draft = this.applicationService.draft;
   protected readonly hasInterview = computed(() => this.jobService.hasStep(this.jobId(), 'ai-interview'));
-  protected readonly recordingText = computed(() =>
-    this.jobService.recordsVideo(this.jobId())
+  protected readonly recordingText = computed(() => {
+    if (this.hasInterview() && this.jobService.interviewMode(this.jobId()) === 'phone') {
+      return `The AI calls me on ${this.draft().phone} as soon as I continue. The call is not recorded.`;
+    }
+    return this.jobService.recordsVideo(this.jobId())
       ? 'The interview is recorded, and the hiring team can watch the video and hear my voice.'
-      : 'The interview is not recorded.',
-  );
+      : 'The interview is not recorded.';
+  });
   protected readonly loading = signal(false);
   protected readonly resumeError = signal('');
 

@@ -7,7 +7,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzSegmentedModule } from 'ng-zorro-antd/segmented';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
@@ -23,14 +23,13 @@ import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { ScriptEditor } from './script-editor/script-editor.component';
 import { ScriptPreview } from './script-preview/script-preview.component';
 
-const MODE_NAMES: Record<InterviewMode, string> = { video: 'Video', phone: 'Phone' };
 const HOURS_IN_DAY = 24;
 
 @Component({
   selector: 'app-interview-setup',
   imports: [
     FormsModule, RouterLink, NzButtonModule, NzCheckboxModule, NzIconModule, NzInputModule, NzInputNumberModule,
-    NzSegmentedModule, NzSelectModule, DotLoader, ScriptEditor, ScriptPreview,
+    NzRadioModule, NzSelectModule, DotLoader, ScriptEditor, ScriptPreview,
   ],
   templateUrl: './interview-setup.component.html',
   styleUrl: './interview-setup.component.scss',
@@ -44,11 +43,10 @@ export class InterviewSetupPage {
   readonly jobId = input.required<string>();
 
   protected readonly totalWeight = ConstantExtension.TOTAL_WEIGHT;
-  protected readonly checks = inject(MasterLookupService).getLookup('integrityCheck');
-  protected readonly modeNames = MODE_NAMES;
+  private readonly allChecks = inject(MasterLookupService).getLookup('integrityCheck');
   protected readonly modeOptions: { value: InterviewMode; label: string; detail: string }[] = [
-    { value: 'video', label: 'Video', detail: 'In the browser, with camera and voice checks' },
-    { value: 'phone', label: 'Phone', detail: 'Not connected yet. You can prepare the script' },
+    { value: 'video', label: 'Video', detail: 'Candidates join in the browser, with camera and voice checks' },
+    { value: 'phone', label: 'Phone', detail: 'The AI calls candidates when they reach this step' },
   ];
   protected readonly hours = Array.from({ length: HOURS_IN_DAY }, (_, hour) => ({
     label: `${hour % 12 || 12}:00 ${hour < 12 ? 'am' : 'pm'}`,
@@ -59,12 +57,9 @@ export class InterviewSetupPage {
   protected readonly setup = linkedSignal<InterviewSetup>(() => this.jobService.getInterviewSetup(this.jobId()));
   protected readonly weight = computed(() => this.setup().skills.reduce((sum, skill) => sum + skill.weight, 0));
   protected readonly skillOptions = computed(() => this.setup().skills.map((skill) => ({ label: skill.name, value: skill.id })));
-  protected readonly tabs = computed(() => this.setup().modes.map((mode) => ({ label: `${MODE_NAMES[mode]} script`, value: mode })));
-  protected readonly selectedMode = signal<InterviewMode>('video');
-  protected readonly mode = computed<InterviewMode>(() => {
-    const { modes } = this.setup();
-    return modes.includes(this.selectedMode()) ? this.selectedMode() : (modes[0] ?? 'video');
-  });
+  protected readonly mode = computed(() => this.jobService.modeOf(this.setup()));
+  /** Only the voice can be checked on the phone. */
+  protected readonly checks = computed(() => (this.mode() === 'phone' ? this.allChecks.filter(({ value }) => value === 'second-voice') : this.allChecks));
   protected readonly script = computed(() => this.setup().scripts[this.mode()]);
   protected readonly recorded = computed(() => this.setup().recordVideo !== false);
   /** Phone calls are never filmed, so their script does not mention it. */
@@ -92,12 +87,6 @@ export class InterviewSetupPage {
     const source = this.otherMode();
     this.changeScript({ ...this.script(), questions: this.setup().scripts[source].questions });
     this.message.success(`Copied the questions from ${source}`);
-  }
-
-  protected toggleMode(mode: InterviewMode, checked: boolean): void {
-    this.change({
-      modes: this.modeOptions.map((option) => option.value).filter((value) => (value === mode ? checked : this.setup().modes.includes(value))),
-    });
   }
 
   protected toggleCheck(value: string, checked: boolean): void {
@@ -136,7 +125,8 @@ export class InterviewSetupPage {
       this.message.warning(problem);
       return;
     }
-    const setup = this.setup();
+    // Older jobs could have both ways on. Now it is always the one that HR sees.
+    const setup = { ...this.setup(), modes: [this.mode()] };
     this.saving.set(true);
     this.jobService.saveInterviewSetup(setup).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Interview saved');
@@ -145,18 +135,12 @@ export class InterviewSetupPage {
   }
 
   private findProblem(): string | null {
-    const setup = this.setup();
-    if (!setup.modes.includes('video')) {
-      return 'Turn on video. Phone calls are not connected yet';
+    const { calling } = this.setup();
+    const problem = this.scriptProblem(this.script());
+    if (problem) {
+      return `In the script, ${problem}`;
     }
-    for (const mode of setup.modes) {
-      const problem = this.scriptProblem(setup.scripts[mode]);
-      if (problem) {
-        this.selectedMode.set(mode);
-        return `${MODE_NAMES[mode]} script: ${problem}`;
-      }
-    }
-    if (setup.modes.includes('phone') && setup.calling.fromHour >= setup.calling.toHour) {
+    if (this.mode() === 'phone' && calling.fromHour >= calling.toHour) {
       return 'The calling end time must be later than the start time';
     }
     return this.weight() === this.totalWeight

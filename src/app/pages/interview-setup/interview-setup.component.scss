@@ -5,7 +5,6 @@
 .modes strong { font-weight: 600; }
 .modes strong + span { color: var(--ink-soft); font-size: 13px; }
 
-.tabs { display: block; margin-bottom: 18px; }
 .calling-title { margin: 28px 0 10px; }
 .calling { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .calling label, .rules label, .voicemail { display: grid; align-content: start; gap: 4px; }

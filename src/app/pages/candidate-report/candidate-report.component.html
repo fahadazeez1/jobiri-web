@@ -67,6 +67,10 @@
     </section>
   }
 
+  @if (canCall()) {
+    <app-phone-interview class="no-print" [candidate]="person" />
+  }
+
   <div class="scores">
     <div class="panel"><span>AI interview</span>
       @if (person.interview; as interview) {

@@ -19,6 +19,7 @@ import { Avatar } from '../../shared/avatar/avatar.component';
 import { CodingReport } from '../../shared/coding-report/coding-report.component';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { FlowTrack } from '../../shared/flow-track/flow-track.component';
+import { PhoneInterview } from '../../shared/phone-interview/phone-interview.component';
 import { RecordingPlayer } from '../../shared/recording-player/recording-player.component';
 import { ResumeResult } from '../../shared/resume-result/resume-result.component';
 import { ScheduleInterview } from '../../shared/schedule-interview/schedule-interview.component';
@@ -35,7 +36,7 @@ interface Recommendation {
   selector: 'app-candidate-report',
   imports: [
     DatePipe, FormsModule, RouterLink, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTabsModule, Avatar, CodingReport, RecordingPlayer, ResumeResult, DotLoader,
-    FlowTrack, ScheduleInterview, ScoreBadge, StageTag,
+    FlowTrack, PhoneInterview, ScheduleInterview, ScoreBadge, StageTag,
   ],
   templateUrl: './candidate-report.component.html',
   styleUrl: './candidate-report.component.scss',
@@ -135,6 +136,12 @@ export class CandidateReport {
     const stage = this.candidate()?.stage;
     return (this.needsException() && stage !== 'test-invited') || stage === 'interview-failed' || stage === 'interview-passed' || stage === 'not-selected' ||
       (stage === 'interview-invited' && this.canShortlist());
+  });
+  /** The AI can ring people who wait for their interview, when HR turned on phone for this job. */
+  protected readonly canCall = computed(() => {
+    const candidate = this.candidate();
+    return candidate?.stage === 'interview-invited' && !candidate.interview && this.jobService.hasStep(candidate.jobId, 'ai-interview') &&
+      this.jobService.getInterviewSetup(candidate.jobId).modes.includes('phone');
   });
   protected readonly noFlagsText = computed(() => (this.candidate()?.interview?.checksNotRun?.length ? 'Not fully checked' : 'None'));
   protected readonly flagCount = computed(() => {

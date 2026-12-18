@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>AI interview</h1>
-    <p>{{ job()?.title }}. Decide what the AI says and asks, separately for video and phone.</p>
+    <p>{{ job()?.title }}. Choose video or phone, then decide what the AI says and asks.</p>
   </div>
   <div class="actions">
     <a nz-button [routerLink]="['/admin/jobs', jobId(), 'flow']">Cancel</a>
@@ -18,50 +18,41 @@
 
 <div class="stack">
   <section class="panel">
-    <h2>How candidates can interview</h2>
-    <div class="modes">
+    <h2>How candidates do this interview</h2>
+    <nz-radio-group class="modes" [ngModel]="mode()" (ngModelChange)="change({ modes: [$event] })">
       @for (mode of modeOptions; track mode.value) {
-        <label nz-checkbox [nzChecked]="setup().modes.includes(mode.value)" (nzCheckedChange)="toggleMode(mode.value, $event)">
-          <strong>{{ mode.label }}</strong><span>{{ mode.detail }}</span>
-        </label>
+        <label nz-radio [nzValue]="mode.value"><strong>{{ mode.label }}</strong><span>{{ mode.detail }}</span></label>
       }
-    </div>
+    </nz-radio-group>
   </section>
 
-  @if (setup().modes.length) {
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>What the AI says</h2>
-          <p class="muted small">Changes to one script don't affect the other.</p>
-        </div>
-        <div class="actions">
-          @if (setup().modes.length > 1) {
-            <button nz-button (click)="copyQuestions()"><nz-icon nzType="copy" />Copy questions from {{ otherMode() }}</button>
-          }
-          <button nz-button (click)="previewing.set(true)"><nz-icon nzType="eye" />Preview {{ mode() }} script</button>
-        </div>
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>What the AI says {{ mode() === 'phone' ? 'on the phone' : 'on video' }}</h2>
+        <p class="muted small">Video and phone each keep their own script.</p>
       </div>
-      @if (setup().modes.length > 1) {
-        <nz-segmented class="tabs" nzBlock nzSize="large" [nzOptions]="tabs()" [ngModel]="mode()" (ngModelChange)="selectedMode.set($event)" />
-      }
-      <app-script-editor [script]="script()" (scriptChange)="changeScript($event)" [recorded]="saysRecorded()" [jobId]="jobId()" [mode]="mode()" [skills]="skillOptions()" />
+      <div class="actions">
+        <button nz-button (click)="copyQuestions()"><nz-icon nzType="copy" />Copy questions from {{ otherMode() }}</button>
+        <button nz-button (click)="previewing.set(true)"><nz-icon nzType="eye" />Preview {{ mode() }} script</button>
+      </div>
+    </div>
+    <app-script-editor [script]="script()" (scriptChange)="changeScript($event)" [recorded]="saysRecorded()" [jobId]="jobId()" [mode]="mode()" [skills]="skillOptions()" />
 
-      @if (mode() === 'phone') {
-        <h3 class="calling-title">Calling</h3>
-        <div class="calling">
-          <label (click)="$event.preventDefault()"><span>Call from</span><nz-select [ngModel]="setup().calling.fromHour" (ngModelChange)="changeCalling({ fromHour: $event })" [nzOptions]="hours" /></label>
-          <label (click)="$event.preventDefault()"><span>Until</span><nz-select [ngModel]="setup().calling.toHour" (ngModelChange)="changeCalling({ toHour: $event })" [nzOptions]="hours" /></label>
-          <label><span>Try at most</span><span><nz-input-number [ngModel]="setup().calling.attempts" (ngModelChange)="changeCalling({ attempts: $event ?? 1 })" [nzMin]="1" [nzMax]="5" /> times</span></label>
-          <label><span>Wait between tries</span><span><nz-input-number [ngModel]="setup().calling.retryHours" (ngModelChange)="changeCalling({ retryHours: $event ?? 1 })" [nzMin]="1" [nzMax]="48" /> hours</span></label>
-        </div>
-        <label class="voicemail">
-          <span>If nobody answers, leave this message</span>
-          <textarea nz-input rows="2" [ngModel]="setup().calling.voicemail" (ngModelChange)="changeCalling({ voicemail: $event })" placeholder="Leave empty for no message"></textarea>
-        </label>
-      }
-    </section>
-  }
+    @if (mode() === 'phone') {
+      <h3 class="calling-title">Calling</h3>
+      <div class="calling">
+        <label (click)="$event.preventDefault()"><span>Call from</span><nz-select [ngModel]="setup().calling.fromHour" (ngModelChange)="changeCalling({ fromHour: $event })" [nzOptions]="hours" /></label>
+        <label (click)="$event.preventDefault()"><span>Until</span><nz-select [ngModel]="setup().calling.toHour" (ngModelChange)="changeCalling({ toHour: $event })" [nzOptions]="hours" /></label>
+        <label><span>Try at most</span><span><nz-input-number [ngModel]="setup().calling.attempts" (ngModelChange)="changeCalling({ attempts: $event ?? 1 })" [nzMin]="1" [nzMax]="5" /> times</span></label>
+        <label><span>Wait between tries</span><span><nz-input-number [ngModel]="setup().calling.retryHours" (ngModelChange)="changeCalling({ retryHours: $event ?? 1 })" [nzMin]="1" [nzMax]="48" /> hours</span></label>
+      </div>
+      <label class="voicemail">
+        <span>If voicemail answers, leave this message</span>
+        <textarea nz-input rows="2" [ngModel]="setup().calling.voicemail" (ngModelChange)="changeCalling({ voicemail: $event })" placeholder="Leave empty for no message"></textarea>
+      </label>
+    }
+  </section>
 
   <section class="panel">
     <h2>Rules for the AI</h2>
@@ -111,19 +102,21 @@
     </div>
   </section>
 
-  <section class="panel">
-    <h2>Recording</h2>
-    <p class="muted">You can watch it in the candidate's report. Candidates are told before they start, and the AI says it too.</p>
-    <div class="checks">
-      <label nz-checkbox [nzChecked]="recorded()" (nzCheckedChange)="change({ recordVideo: $event })">Record the video and sound of each interview</label>
-    </div>
-  </section>
+  @if (mode() === 'video') {
+    <section class="panel">
+      <h2>Recording</h2>
+      <p class="muted">You can watch it in the candidate's report. Candidates are told before they start, and the AI says it too.</p>
+      <div class="checks">
+        <label nz-checkbox [nzChecked]="recorded()" (nzCheckedChange)="change({ recordVideo: $event })">Record the video and sound of each interview</label>
+      </div>
+    </section>
+  }
 
   <section class="panel">
     <h2>Cheating checks</h2>
-    <p class="muted">Flags appear on the candidate's report. They never reject anyone on their own. Faces are counted on the candidate's device.</p>
+    <p class="muted">Flags appear on the candidate's report. They never reject anyone on their own. {{ mode() === 'phone' ? 'A phone call has no camera, so only the voice is checked.' : "Faces are counted on the candidate's device." }}</p>
     <div class="checks">
-      @for (check of checks; track check.value) {
+      @for (check of checks(); track check.value) {
         <label nz-checkbox [nzChecked]="setup().integrityChecks.includes(check.value)" (nzCheckedChange)="toggleCheck(check.value, $event)">{{ check.label }}</label>
       }
     </div>

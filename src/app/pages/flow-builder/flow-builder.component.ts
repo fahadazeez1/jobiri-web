@@ -33,7 +33,7 @@ const LINKS: Partial<Record<FlowStepType, { path: string; write: string; edit: s
   'resume-match': { path: 'resume', write: '', edit: 'Choose the skills and experience to look for' },
   assessment: { path: 'assessment', write: 'Write the questions and correct answers', edit: 'Edit questions and correct answers' },
   'coding-test': { path: 'coding', write: 'Write the coding question and expected answer', edit: 'Edit coding questions and expected answers' },
-  'ai-interview': { path: 'interview', write: '', edit: 'Edit what the AI asks on video and phone' },
+  'ai-interview': { path: 'interview', write: '', edit: 'Choose video or phone, and edit what the AI asks' },
 };
 
 @Component({

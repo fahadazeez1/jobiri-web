@@ -17,6 +17,7 @@ import { InterviewRecorderService } from '../../core/services/interview-recorder
 import { InterviewCallService, Speaker } from '../../core/services/interview-call.service';
 import { JobService } from '../../core/services/job.service';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
+import { PhoneRoom } from './phone-room/phone-room.component';
 
 type Phase = 'setup' | 'live' | 'scoring' | 'problem';
 
@@ -41,7 +42,7 @@ const SLOW_SCORING = 'Scoring is taking longer than usual. Refresh this page in 
 
 @Component({
   selector: 'app-interview-room',
-  imports: [RouterLink, NzButtonModule, NzIconModule, NzPopconfirmModule, DotLoader],
+  imports: [RouterLink, NzButtonModule, NzIconModule, NzPopconfirmModule, DotLoader, PhoneRoom],
   templateUrl: './interview-room.component.html',
   styleUrl: './interview-room.component.scss',
   providers: [InterviewCallService],
@@ -69,7 +70,7 @@ export class InterviewRoom {
 
   protected readonly draft = this.applicationService.draft;
   private readonly setup = computed(() => this.jobService.getInterviewSetup(this.jobId()));
-  /** Only the video script is used until phone calls are connected. */
+  protected readonly byPhone = computed(() => this.jobService.interviewMode(this.jobId()) === 'phone');
   protected readonly script = computed(() => this.setup().scripts.video);
   /** HR's questions and the introduction the AI always asks first. */
   protected readonly questionCount = computed(() => this.script().questions.length + 1);
@@ -111,7 +112,7 @@ export class InterviewRoom {
       }
     }, 1000);
     effect(() => {
-      if (this.draft().candidateId && this.checks().has('multiple-faces')) {
+      if (this.draft().candidateId && !this.byPhone() && this.checks().has('multiple-faces')) {
         this.faceCheck.prepare().catch((error: unknown) => console.warn('The camera check did not load', error));
       }
     });

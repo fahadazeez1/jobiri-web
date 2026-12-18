@@ -4,6 +4,8 @@
     <p class="muted">It opens after you pass the test and add your details.</p>
     <a nz-button nzType="primary" nzSize="large" [routerLink]="['/apply', jobId(), 'verify']">Start from the beginning</a>
   </section>
+} @else if (byPhone()) {
+  <app-phone-room [jobId]="jobId()" [candidateId]="draft().candidateId ?? ''" />
 } @else if (phase() === 'setup') {
   <section class="panel narrow">
     <h1>Get ready for your interview</h1>
