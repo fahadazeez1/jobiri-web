@@ -1,112 +1,97 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { JOBS } from '../data/mock-data';
 import { ApplyPage } from '../models/apply-page.model';
-import { CodingResult } from '../models/coding-result.model';
+import { Candidate } from '../models/candidate.model';
 import { DEFAULT_NEXT } from '../models/next-step-rule.model';
-import { JobService } from './job.service';
-import { ResumeMatchService } from './resume-match.service';
+import { Job } from '../models/job.model';
 import { ApplicationFlowService } from './application-flow.service';
 import { ApplicationService } from './application.service';
 import { CandidateService } from './candidate.service';
+import { JobService } from './job.service';
 
 const JOB = 'frontend-engineer';
-const answer = (accepted: boolean) => [{ question: 'Q', answer: 'Yes', mustAnswer: 'Yes', accepted }];
-const coding = (score: number): CodingResult => ({ score, minutesTaken: 1, answers: [] });
+const ID = 'test-person';
+const NEW_PERSON = {
+  id: ID, jobId: JOB, stage: 'test-invited', skills: [], formAnswers: [], resumeReport: null, testScore: null, coding: null, interview: null,
+  nextInvite: null,
+} as unknown as Candidate;
+const FORM = [{ question: 'Q', answer: 'Yes', mustAnswer: 'Yes', accepted: true }];
+const RESUME = { score: 9 } as Candidate['resumeReport'];
+const CODING = { score: 8, minutesTaken: 1, answers: [] };
 
+/** The backend decides the stage. These tests check which pages each stage opens. */
 describe('ApplicationFlowService', () => {
   let flow: ApplicationFlowService;
-  let application: ApplicationService;
-  let candidates: CandidateService;
+  let http: HttpTestingController;
 
+  const loadJobs = (jobs: Job[] = JOBS): void => {
+    TestBed.inject(JobService).loadPublic().subscribe();
+    http.expectOne('/api/public/jobs').flush({ jobs, setups: [], applicants: { [JOB]: 3 } });
+  };
+  const show = (changes: Partial<Candidate>): void => {
+    TestBed.inject(CandidateService).loadOne(ID).subscribe();
+    http.expectOne(`/api/candidates/${ID}`).flush({ ...NEW_PERSON, ...changes });
+  };
   const open = (): ApplyPage[] =>
     (['form', 'resume', 'assessment', 'coding', 'details', 'interview'] as ApplyPage[]).filter((page) => flow.canOpen(page));
-  const sendForm = async (accepted: boolean): Promise<void> =>
-    application.stepSent((await firstValueFrom(candidates.submitForm(application.draft(), answer(accepted)))).id);
-  const sendResume = async (fits: boolean): Promise<void> => {
-    const text = TestBed.inject(ResumeMatchService).sampleFor(TestBed.inject(JobService).getResumeSetup(JOB), 'Test Person', 'Engineer', fits);
-    application.stepSent((await firstValueFrom(candidates.submitResume(application.draft(), text))).id);
-  };
-  const sendTest = async (score: number): Promise<void> =>
-    application.stepSent((await firstValueFrom(candidates.submitTest(application.draft(), score, []))).id);
-  const sendCoding = async (score: number): Promise<void> =>
-    application.stepSent((await firstValueFrom(candidates.submitCoding(application.draft(), coding(score)))).id);
 
   beforeEach(() => {
-    localStorage.clear();
     sessionStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
     flow = TestBed.inject(ApplicationFlowService);
-    application = TestBed.inject(ApplicationService);
-    candidates = TestBed.inject(CandidateService);
-    application.start(JOB, 'Test Person', 'test.person@example.com', '9000012345', null);
+    loadJobs();
+    TestBed.inject(ApplicationService).start(JOB, 'Test Person', 'test.person@example.com', '9000012345', ID);
   });
 
-  it('opens one step at a time, in the order HR set', async () => {
+  it('opens one step at a time, in the order HR set', () => {
+    show({});
     expect(open()).toEqual(['form']);
-    await sendForm(true);
+    show({ formAnswers: FORM });
     expect(open()).toEqual(['resume']);
-    await sendResume(true);
+    show({ formAnswers: FORM, resumeReport: RESUME });
     expect(flow.nextPage()).toBe('assessment');
-    await sendTest(8);
+    show({ formAnswers: FORM, resumeReport: RESUME, testScore: 8 });
     expect(flow.nextPage()).toBe('coding');
-    await sendCoding(7);
-    // The sample flow sends the interview link the next morning.
+    const done: Partial<Candidate> = { formAnswers: FORM, resumeReport: RESUME, testScore: 8, coding: CODING, stage: 'interview-invited' };
+    show({ ...done, nextInvite: { stepName: 'AI interview', sendAt: new Date(Date.now() + 60_000).toISOString() } });
     expect(flow.nextPage()).toBe('status');
-    expect(flow.canOpen('details')).toBe(false);
-    candidates.sendInviteNow(application.draft().candidateId ?? '');
-    expect(flow.nextPage()).toBe('details');
     expect(flow.canOpen('interview')).toBe(false);
-    await firstValueFrom(candidates.saveDetails(application.draft().candidateId ?? '', { skills: ['Angular'] }));
+    show({ ...done, nextInvite: { stepName: 'AI interview', sendAt: new Date(Date.now() - 1000).toISOString() } });
+    expect(flow.nextPage()).toBe('details');
+    show({ ...done, skills: ['Angular'] });
     expect(flow.nextPage()).toBe('interview');
-  });
-
-  it('stops at a missed must-have answer', async () => {
-    await sendForm(false);
+    show({ ...done, skills: ['Angular'], stage: 'interview-passed', interview: { overall: 8 } as Candidate['interview'] });
     expect(flow.nextPage()).toBe('status');
-    expect(open()).toEqual([]);
-  });
-
-  it('stops at a resume that does not match', async () => {
-    await sendForm(true);
-    await sendResume(false);
-    expect(flow.nextPage()).toBe('status');
-    expect(flow.canOpen('assessment')).toBe(false);
-  });
-
-  it('stops just below the test pass mark', async () => {
-    await sendForm(true);
-    await sendResume(true);
-    await sendTest(7.9);
-    expect(flow.nextPage()).toBe('status');
-    expect(open()).toEqual(['resume', 'assessment']); // their own results only
-  });
-
-  it('stops just below the coding pass mark', async () => {
-    await sendForm(true);
-    await sendResume(true);
-    await sendTest(10);
-    await sendCoding(6.9);
-    expect(flow.nextPage()).toBe('status');
-    expect(flow.canOpen('details')).toBe(false);
     expect(flow.canOpen('interview')).toBe(false);
   });
 
-  it('opens the rest only after HR makes an exception', async () => {
-    await sendForm(true);
-    await sendResume(true);
-    await sendTest(5);
-    candidates.moveStage([application.draft().candidateId ?? ''], 'interview-invited');
+  it('closes every step after a failed one, except their own results', () => {
+    show({ stage: 'form-failed', formAnswers: FORM });
+    expect(open()).toEqual([]);
+    show({ stage: 'assessment-failed', formAnswers: FORM, resumeReport: RESUME, testScore: 7.9 });
+    expect(flow.nextPage()).toBe('status');
+    expect(open()).toEqual(['resume', 'assessment']);
+  });
+
+  it('opens the rest only after HR makes an exception', () => {
+    show({ stage: 'interview-invited', formAnswers: FORM, resumeReport: RESUME, testScore: 5 });
     expect(flow.nextPage()).toBe('details');
   });
 
-  it('jumps to the step HR chose', async () => {
-    const jobs = TestBed.inject(JobService);
-    const steps = jobs.findJob(JOB)?.steps ?? [];
-    const interview = steps.find((step) => step.type === 'ai-interview')?.id ?? null;
-    jobs.keepFlow(JOB, steps.map((step) => (step.type === 'assessment' ? { ...step, next: { ...DEFAULT_NEXT, goTo: interview } } : step)), 2);
-    await sendForm(true);
-    await sendResume(true);
-    await sendTest(9);
+  it('jumps to the step HR chose', () => {
+    const interview = JOBS.find((job) => job.id === JOB)?.steps.find((step) => step.type === 'ai-interview')?.id ?? null;
+    loadJobs(JOBS.map((job) => ({
+      ...job, steps: job.steps.map((step) => (step.type === 'assessment' ? { ...step, next: { ...DEFAULT_NEXT, goTo: interview } } : step)),
+    })));
     expect(flow.pages()).toEqual(['form', 'resume', 'assessment', 'details', 'interview']);
-    expect(candidates.findCandidate(application.draft().candidateId ?? '')?.stage).toBe('interview-invited');
+  });
+
+  it('asks someone to verify again when their application is gone', () => {
+    TestBed.inject(CandidateService).loadOne(ID).subscribe();
+    http.expectOne(`/api/candidates/${ID}`).flush({ detail: 'gone' }, { status: 404, statusText: 'Not Found' });
+    expect(flow.nextPage()).toBe('verify');
   });
 });

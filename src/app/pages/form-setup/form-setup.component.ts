@@ -7,15 +7,17 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { SUGGESTED_FORM_QUESTIONS } from '../../core/data/mock-forms';
 import { FormQuestion, FormQuestionType } from '../../core/models/form-question.model';
 import { FormSetup } from '../../core/models/form-setup.model';
 import { FormValues } from '../../core/models/form-value.model';
 import { FormService } from '../../core/services/form.service';
+import { ContentService } from '../../core/services/content.service';
 import { JobService } from '../../core/services/job.service';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { FormFields } from '../../shared/form-fields/form-fields.component';
+import { WriteQuestions } from '../../shared/write-questions/write-questions.component';
 
 const CHOICE_TYPES: ReadonlySet<FormQuestionType> = new Set(['single-choice', 'multi-choice']);
 /** Only these have an answer that can be checked exactly. */
@@ -23,11 +25,12 @@ const MUST_TYPES: ReadonlySet<FormQuestionType> = new Set(['yes-no', 'single-cho
 
 @Component({
   selector: 'app-form-setup',
-  imports: [FormsModule, RouterLink, NzButtonModule, NzCheckboxModule, NzIconModule, NzInputModule, NzSelectModule, DotLoader, FormFields],
+  imports: [FormsModule, RouterLink, NzButtonModule, NzCheckboxModule, NzIconModule, NzInputModule, NzSelectModule, DotLoader, FormFields, WriteQuestions],
   templateUrl: './form-setup.component.html',
   styleUrl: './form-setup.component.scss',
 })
 export class FormSetupPage {
+  private readonly contentService = inject(ContentService);
   private readonly jobService = inject(JobService);
   private readonly formService = inject(FormService);
   private readonly message = inject(NzMessageService);
@@ -63,7 +66,7 @@ export class FormSetupPage {
   );
   protected readonly suggestions = computed(() => {
     const used = new Set(this.setup().questions.map((question) => question.label));
-    return SUGGESTED_FORM_QUESTIONS.filter((question) => !used.has(question.label));
+    return this.contentService.content().suggestedFormQuestions.filter((question) => !used.has(question.label));
   });
 
   protected add(type: FormQuestionType): void {
@@ -116,13 +119,13 @@ export class FormSetupPage {
       return;
     }
     this.saving.set(true);
-    this.jobService.saveFormSetup(this.setup()).subscribe(() => {
+    this.jobService.saveFormSetup(this.setup()).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Form saved');
       void this.router.navigate(['/admin/jobs', this.jobId(), 'flow']);
     });
   }
 
-  private setQuestions(questions: FormQuestion[]): void {
+  protected setQuestions(questions: FormQuestion[]): void {
     this.setup.update((setup) => ({ ...setup, questions }));
   }
 }

@@ -6,6 +6,7 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { ResumeSetup } from '../../core/models/resume-setup.model';
 import { HelperService } from '../../core/services/helper.service';
@@ -72,7 +73,7 @@ export class ResumeSetupPage {
       return;
     }
     this.saving.set(true);
-    this.jobService.saveResumeSetup(this.setup()).subscribe(() => {
+    this.jobService.saveResumeSetup(this.setup()).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Resume match saved');
       void this.router.navigate(['/admin/jobs', this.jobId(), 'flow']);
     });

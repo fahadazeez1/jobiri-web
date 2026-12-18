@@ -1,34 +1,36 @@
-import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzSelectModule } from 'ng-zorro-antd/select';
-import { ConstantExtension } from '../../../core/constants/constant-extension';
-import { SUGGESTED_QUESTIONS } from '../../../core/data/mock-interviews';
 import { FollowUpType, InterviewQuestion } from '../../../core/models/interview-question.model';
 import { InterviewMode } from '../../../core/models/interview-result.model';
 import { InterviewScript, SpeechSpeed } from '../../../core/models/interview-script.model';
 import { LookupItem } from '../../../core/models/lookup-item.model';
 import { InterviewScriptService } from '../../../core/services/interview-script.service';
 import { MasterLookupService } from '../../../core/services/master-lookup.service';
-import { DotLoader } from '../../../shared/dot-loader/dot-loader.component';
+import { WriteQuestions } from '../../../shared/write-questions/write-questions.component';
 
 @Component({
   selector: 'app-script-editor',
-  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzInputNumberModule, NzSelectModule, DotLoader],
+  imports: [FormsModule, NzButtonModule, NzIconModule, NzInputModule, NzInputNumberModule, NzSelectModule, WriteQuestions],
   templateUrl: './script-editor.component.html',
   styleUrl: './script-editor.component.scss',
 })
 export class ScriptEditor {
   private readonly masterLookupService = inject(MasterLookupService);
 
+  private readonly scriptService = inject(InterviewScriptService);
+
+  readonly recorded = input.required<boolean>();
   readonly script = model.required<InterviewScript>();
+  readonly jobId = input.required<string>();
   readonly mode = input.required<InterviewMode>();
   readonly skills = input.required<LookupItem[]>();
 
-  protected readonly notice = inject(InterviewScriptService).notice;
+  protected readonly notice = computed(() => this.scriptService.notice(this.recorded()));
   protected readonly languages = this.masterLookupService.getLookup('language');
   protected readonly voices = this.masterLookupService.getLookup('voice');
   protected readonly speeds: { label: string; value: SpeechSpeed }[] = [
@@ -48,8 +50,6 @@ export class ScriptEditor {
     { label: '3 minutes', value: 180 },
     { label: '5 minutes', value: 300 },
   ];
-  protected readonly suggesting = signal(false);
-
   protected readonly aiFollowUps = computed(() => this.script().questions.filter((question) => question.followUp === 'ai').length);
   protected readonly longestMinutes = computed(() =>
     Math.ceil(
@@ -58,10 +58,6 @@ export class ScriptEditor {
       ) / 60,
     ),
   );
-  protected readonly hasSuggestions = computed(() => {
-    const used = new Set(this.script().questions.map((question) => question.id));
-    return SUGGESTED_QUESTIONS.some((question) => !used.has(question.id));
-  });
 
   protected change(changes: Partial<InterviewScript>): void {
     this.script.update((script) => ({ ...script, ...changes }));
@@ -98,20 +94,10 @@ export class ScriptEditor {
     );
   }
 
-  protected suggest(): void {
-    this.suggesting.set(true);
-    setTimeout(() => {
-      const skillIds = new Set(this.skills().map((skill) => skill.value));
-      this.changeQuestions((questions) => {
-        const used = new Set(questions.map((question) => question.id));
-        const added = SUGGESTED_QUESTIONS.filter((question) => !used.has(question.id)).map((question) => ({
-          ...question,
-          skillId: skillIds.has(question.skillId) ? question.skillId : this.skills()[0].value,
-        }));
-        return [...questions, ...added];
-      });
-      this.suggesting.set(false);
-    }, ConstantExtension.MOCK_DELAY_MS);
+  /** A skill HR removed but has not saved yet can still come back from the AI. */
+  protected useQuestions(written: InterviewQuestion[]): void {
+    const skillIds = new Set(this.skills().map((skill) => skill.value));
+    this.changeQuestions(() => written.map((question) => ({ ...question, skillId: skillIds.has(question.skillId) ? question.skillId : this.skills()[0].value })));
   }
 
   private changeQuestions(update: (questions: InterviewQuestion[]) => InterviewQuestion[]): void {

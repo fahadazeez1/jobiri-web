@@ -7,9 +7,9 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { debounceTime } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { MESSAGE_TEMPLATES } from '../../core/data/mock-data';
 import { Candidate } from '../../core/models/candidate.model';
 import { CandidateService } from '../../core/services/candidate.service';
+import { ContentService } from '../../core/services/content.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
 import { MessageService } from '../../core/services/message.service';
@@ -26,6 +26,7 @@ import { StageTag } from '../../shared/stage-tag/stage-tag.component';
   styleUrl: './messages.component.scss',
 })
 export class Messages {
+  private readonly contentService = inject(ContentService);
   private readonly messageService = inject(MessageService);
   private readonly candidateService = inject(CandidateService);
   private readonly jobService = inject(JobService);
@@ -35,7 +36,7 @@ export class Messages {
   /** Opens this person's chat, or starts a new one. */
   readonly candidate = input<string>();
 
-  protected readonly templates = MESSAGE_TEMPLATES;
+  protected readonly templates = this.contentService.content().messageTemplates;
   protected readonly draft = signal('');
   protected readonly scheduling = signal<Candidate | null>(null);
   protected readonly search = signal('');
@@ -81,8 +82,7 @@ export class Messages {
     if (this.helper.isEmpty(this.draft())) {
       return;
     }
-    this.messageService.send([this.openId()], this.draft());
-    this.draft.set('');
+    this.messageService.send([this.openId()], this.draft()).subscribe(() => this.draft.set(''));
   }
 
   /** Enter sends. Shift and Enter adds a line. */

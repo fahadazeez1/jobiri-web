@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
@@ -77,6 +78,6 @@ export class ResumeMatch {
       return;
     }
     this.sending.set(true);
-    this.candidateService.submitResume(this.draft(), text).subscribe((candidate) => this.applicationService.stepSent(candidate.id));
+    this.candidateService.submitResume(this.draft(), text).pipe(finalize(() => this.sending.set(false))).subscribe((candidate) => this.applicationService.stepSent(candidate.id));
   }
 }

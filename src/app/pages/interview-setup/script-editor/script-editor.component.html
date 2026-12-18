@@ -21,19 +21,11 @@
   <textarea nz-input rows="2" [ngModel]="script().greeting" (ngModelChange)="change({ greeting: $event })"></textarea>
 </label>
 <p class="small muted hint">Use {{ '{name}' }}, {{ '{job}' }} and {{ '{company}' }}. The AI fills them in.</p>
-<p class="locked"><nz-icon nzType="lock" /><span><strong>Always said next:</strong> {{ notice }}</span></p>
+<p class="locked"><nz-icon nzType="lock" /><span><strong>Always said next:</strong> {{ notice() }}</span></p>
 
 <div class="heading">
   <h3>Questions, in this order</h3>
-  @if (hasSuggestions()) {
-    <button nz-button [disabled]="suggesting()" (click)="suggest()">
-      @if (suggesting()) {
-        <app-dot-loader />
-      } @else {
-        <nz-icon nzType="bulb" />Suggest questions
-      }
-    </button>
-  }
+  <app-write-questions [jobId]="jobId()" type="interview" [questions]="script().questions" (written)="useQuestions($event)" />
 </div>
 <ol>
   @for (question of script().questions; track question.id; let index = $index) {

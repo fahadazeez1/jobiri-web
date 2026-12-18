@@ -6,6 +6,7 @@ import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
@@ -32,6 +33,7 @@ export class JobCreate {
   protected readonly skills = this.masterLookupService.getLookup('skill');
   protected readonly perks = this.masterLookupService.getLookup('perk');
   protected readonly loading = signal(false);
+  protected readonly writing = signal(false);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     title: ['', [Validators.required]],
@@ -84,10 +86,21 @@ export class JobCreate {
         responsibilities: [],
         steps: [
           { id: 's1', type: 'assessment', name: `${value.title} assessment`, description: '10 questions, 10 minutes', passMark: 8 },
-          { id: 's2', type: 'ai-interview', name: 'AI interview', description: '15 minutes by video or phone', passMark: 7.5 },
+          { id: 's2', type: 'ai-interview', name: 'AI interview', description: '15 minutes by video', passMark: 7.5 },
         ],
         shortlistSize: 2,
       })
+      .pipe(
+        switchMap((job) => {
+          this.writing.set(true);
+          // The job is saved already. Without AI questions, HR can still write them on the next pages.
+          return this.jobService.writeAllQuestions(job.id).pipe(catchError(() => of(undefined)), map(() => job));
+        }),
+        finalize(() => {
+          this.loading.set(false);
+          this.writing.set(false);
+        }),
+      )
       .subscribe((job) => void this.router.navigate(['/admin/jobs', job.id, 'flow']));
   }
 }

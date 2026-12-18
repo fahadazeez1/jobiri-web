@@ -208,8 +208,7 @@ export class CandidateList {
   }
 
   protected shortlist(person: Candidate): void {
-    this.candidateService.moveStage([person.id], 'shortlisted');
-    this.message.success(`${person.name} is on the shortlist`);
+    this.candidateService.moveStage([person.id], 'shortlisted').subscribe(() => this.message.success(`${person.name} is on the shortlist`));
   }
 
   protected moveSelected(stage: CandidateStage): void {
@@ -222,8 +221,9 @@ export class CandidateList {
     });
     const skipped = people.length - ready.length;
     if (ready.length) {
-      this.candidateService.moveStage(ready.map((person) => person.id), stage);
-      this.message.success(`${ready.length} ${ready.length === 1 ? 'person' : 'people'} moved`);
+      this.candidateService
+        .moveStage(ready.map((person) => person.id), stage)
+        .subscribe(() => this.message.success(`${ready.length} ${ready.length === 1 ? 'person' : 'people'} moved`));
     }
     if (skipped) {
       this.message.warning(stage === 'shortlisted'

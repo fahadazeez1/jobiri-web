@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { TestAnswer } from '../../core/models/test-answer.model';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
@@ -33,6 +34,7 @@ export class Assessment {
 
   protected readonly setup = computed(() => this.jobService.getAssessmentSetup(this.jobId()));
   protected readonly questions = computed(() => this.setup().questions);
+  private readonly checks = computed(() => new Set(this.jobService.getInterviewSetup(this.jobId()).integrityChecks));
   protected readonly draft = this.applicationService.draft;
   private readonly saved = untracked(() => this.flow.candidate()?.testScore ?? null);
   protected readonly phase = signal<Phase>(this.saved === null ? 'intro' : 'result');
@@ -94,21 +96,23 @@ export class Assessment {
     const earned = testAnswers.reduce((sum, answer) => sum + (answer.isCorrect ? answer.marks : 0), 0);
     const score = total ? Math.round((earned / total) * ConstantExtension.MAX_SCORE * 10) / 10 : 0;
     this.submitting.set(true);
-    this.candidateService.submitTest(this.draft(), score, testAnswers).subscribe((candidate) => {
+    this.candidateService.submitTest(this.draft(), score, testAnswers).pipe(finalize(() => this.submitting.set(false))).subscribe((candidate) => {
       this.applicationService.stepSent(candidate.id);
       this.score.set(score);
-      this.submitting.set(false);
       this.phase.set('result');
     });
   }
 
   protected onCaught({ label, characters, sample }: PasteGuardEvent): void {
+    if (!this.checks().has('copy-paste')) {
+      return;
+    }
     const time = this.helper.formatTime(this.setup().minutes * 60 - this.secondsLeft());
     this.applicationService.addFlag({ time, label, detail: `Test: ${characters} characters, starting with "${sample}"` });
   }
 
   protected onVisibilityChange(): void {
-    if (document.hidden && this.phase() === 'running') {
+    if (document.hidden && this.phase() === 'running' && this.checks().has('tab-switch')) {
       this.applicationService.update({ tabSwitches: this.draft().tabSwitches + 1 });
     }
   }

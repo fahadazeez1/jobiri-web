@@ -11,6 +11,7 @@ import { ActivityService } from '../../core/services/activity.service';
 import { CandidateService } from '../../core/services/candidate.service';
 import { JobService } from '../../core/services/job.service';
 import { MessageService } from '../../core/services/message.service';
+import { PageDataService } from '../../core/services/page-data.service';
 import { ActivityFeed } from '../../shared/activity-feed/activity-feed.component';
 import { Avatar } from '../../shared/avatar/avatar.component';
 import { Brand } from '../../shared/brand/brand.component';
@@ -41,12 +42,14 @@ const MAX_NEWS = 6;
   ],
   templateUrl: './admin-layout.component.html',
   styleUrl: './admin-layout.component.scss',
+  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class AdminLayout {
   private readonly router = inject(Router);
   private readonly candidateService = inject(CandidateService);
   private readonly jobService = inject(JobService);
   private readonly activityService = inject(ActivityService);
+  private readonly pageData = inject(PageDataService);
 
   protected readonly organisation = ConstantExtension.ORGANISATION;
   protected readonly adminName = ConstantExtension.ADMIN_NAME;
@@ -106,6 +109,13 @@ export class AdminLayout {
       }));
     return [...foundJobs, ...foundPeople];
   });
+
+  /** Shows new applicants and scores when HR comes back to this tab. */
+  protected onVisibilityChange(): void {
+    if (!document.hidden) {
+      this.pageData.refreshPeople();
+    }
+  }
 
   protected openResult(option: NzAutocompleteOptionComponent): void {
     this.search.set('');

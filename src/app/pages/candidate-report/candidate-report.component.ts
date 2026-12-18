@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -9,7 +9,7 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule, NzModalService } from 'ng-zorro-antd/modal';
 import { NzTabsModule } from 'ng-zorro-antd/tabs';
-import { firstValueFrom, interval } from 'rxjs';
+import { finalize, firstValueFrom, interval } from 'rxjs';
 import { Candidate, CandidateStage, TEST_STAGES } from '../../core/models/candidate.model';
 import { CandidateService } from '../../core/services/candidate.service';
 import { HelperService } from '../../core/services/helper.service';
@@ -19,6 +19,7 @@ import { Avatar } from '../../shared/avatar/avatar.component';
 import { CodingReport } from '../../shared/coding-report/coding-report.component';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { FlowTrack } from '../../shared/flow-track/flow-track.component';
+import { RecordingPlayer } from '../../shared/recording-player/recording-player.component';
 import { ResumeResult } from '../../shared/resume-result/resume-result.component';
 import { ScheduleInterview } from '../../shared/schedule-interview/schedule-interview.component';
 import { ScoreBadge } from '../../shared/score-badge/score-badge.component';
@@ -33,7 +34,7 @@ interface Recommendation {
 @Component({
   selector: 'app-candidate-report',
   imports: [
-    DatePipe, FormsModule, RouterLink, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTabsModule, Avatar, CodingReport, ResumeResult, DotLoader,
+    DatePipe, FormsModule, RouterLink, NzButtonModule, NzIconModule, NzInputModule, NzModalModule, NzTabsModule, Avatar, CodingReport, RecordingPlayer, ResumeResult, DotLoader,
     FlowTrack, ScheduleInterview, ScoreBadge, StageTag,
   ],
   templateUrl: './candidate-report.component.html',
@@ -46,6 +47,7 @@ export class CandidateReport {
   private readonly modal = inject(NzModalService);
   private readonly noteService = inject(NoteService);
   protected readonly helper = inject(HelperService);
+  private readonly player = viewChild(RecordingPlayer);
 
   readonly candidateId = input.required<string>();
 
@@ -65,17 +67,6 @@ export class CandidateReport {
     this.noteService.forCandidate(this.candidateId()).map((note) => ({ ...note, when: this.helper.timeAgo(note.at) })),
   );
   protected readonly notesTitle = computed(() => (this.notes().length ? `Team notes (${this.notes().length})` : 'Team notes'));
-
-  protected readonly playing = signal(false);
-  protected readonly position = signal(0);
-  protected readonly progress = computed(() => {
-    const total = this.candidate()?.interview?.durationSeconds ?? 1;
-    return (this.position() / total) * 100;
-  });
-  protected readonly currentAnswer = computed(() => {
-    const answers = this.candidate()?.interview?.answers ?? [];
-    return answers.filter((answer) => answer.startsAt <= this.position()).length - 1;
-  });
 
   protected readonly resumePassMark = computed(() => this.jobService.passMark(this.candidate()?.jobId ?? '', 'resume-match'));
   private readonly canShortlist = computed(() => {
@@ -132,7 +123,7 @@ export class CandidateReport {
       return { tone: 'pass', title: 'On your shortlist', text: interview.summary };
     }
     if (interview.risk === 'high') {
-      return { tone: 'review', title: 'Good score, but check the recording first', text: `The interview has ${interview.flags.length} cheating flags. Listen to those moments before you decide.` };
+      return { tone: 'review', title: 'Good score, but check the flags first', text: `The interview has ${interview.flags.length} cheating flags. Read them before you decide.` };
     }
     if (stage === 'interview-failed') {
       return { tone: 'reject', title: 'Not recommended', text: interview.summary };
@@ -145,6 +136,7 @@ export class CandidateReport {
     return (this.needsException() && stage !== 'test-invited') || stage === 'interview-failed' || stage === 'interview-passed' || stage === 'not-selected' ||
       (stage === 'interview-invited' && this.canShortlist());
   });
+  protected readonly noFlagsText = computed(() => (this.candidate()?.interview?.checksNotRun?.length ? 'Not fully checked' : 'None'));
   protected readonly flagCount = computed(() => {
     const candidate = this.candidate();
     return (candidate?.testFlags.length ?? 0) + (candidate?.interview?.flags.length ?? 0);
@@ -164,19 +156,8 @@ export class CandidateReport {
     this.canShortlist() ? 'shortlisted' : 'interview-invited',
   );
 
-  constructor() {
-    const timer = setInterval(() => this.tick(), 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
-
   protected sendLinkNow(candidate: Candidate): void {
-    this.candidateService.sendInviteNow(candidate.id);
-    this.message.success(`The link was sent to ${candidate.name}`);
-  }
-
-  protected jumpTo(seconds: number): void {
-    this.position.set(seconds);
-    this.playing.set(true);
+    this.candidateService.sendInviteNow(candidate.id).subscribe(() => this.message.success(`The link was sent to ${candidate.name}`));
   }
 
   /** Below a pass mark nothing opens by itself, so HR has to say yes to an exception. */
@@ -196,16 +177,14 @@ export class CandidateReport {
   private advance(candidate: Candidate): void {
     const stage = this.nextStage();
     this.saving.set(true);
-    this.candidateService.updateStage(candidate.id, stage).subscribe(() => {
-      this.saving.set(false);
+    this.candidateService.moveStage([candidate.id], stage).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success(stage === 'shortlisted' ? `${candidate.name} is on the shortlist` : `${candidate.name} is invited to interview`);
     });
   }
 
   protected select(candidate: Candidate): void {
     this.saving.set(true);
-    this.candidateService.updateStage(candidate.id, 'selected').subscribe(() => {
-      this.saving.set(false);
+    this.candidateService.moveStage([candidate.id], 'selected').pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success(`${candidate.name} is selected`);
     });
   }
@@ -216,28 +195,19 @@ export class CandidateReport {
       nzContent: 'In the real product, they will get an email. You can change this later.',
       nzOkText: 'Mark as not selected',
       nzOkDanger: true,
-      nzOnOk: () => firstValueFrom(this.candidateService.updateStage(candidate.id, 'not-selected')),
+      nzOnOk: () => firstValueFrom(this.candidateService.moveStage([candidate.id], 'not-selected')).catch(() => false),
     });
   }
 
   protected addNote(): void {
-    this.noteService.add(this.candidateId(), this.note());
-    this.note.set('');
+    this.noteService.add(this.candidateId(), this.note()).subscribe(() => this.note.set(''));
   }
 
   protected print(): void {
     window.print();
   }
 
-  private tick(): void {
-    const total = this.candidate()?.interview?.durationSeconds ?? 0;
-    if (!this.playing()) {
-      return;
-    }
-    if (this.position() >= total) {
-      this.playing.set(false);
-      return;
-    }
-    this.position.update((seconds) => seconds + 1);
+  protected playFrom(seconds: number): void {
+    this.player()?.playFrom(seconds);
   }
 }

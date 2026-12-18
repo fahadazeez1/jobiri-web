@@ -1,53 +1,63 @@
-import { Injectable, inject } from '@angular/core';
-import { Observable, delay, of, tap } from 'rxjs';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { ConstantExtension } from '../constants/constant-extension';
-import { CANDIDATES, buildSampleInterview } from '../data/mock-candidates';
-import { Activity } from '../models/activity.model';
 import { ApplicationDraft } from '../models/application-draft.model';
+import { CandidateDetails } from '../models/candidate-details.model';
 import { Candidate, CandidateStage, TEST_STAGES } from '../models/candidate.model';
 import { CodingResult } from '../models/coding-result.model';
-import { FlowStep, FlowStepType } from '../models/flow-step.model';
+import { FlowStepType } from '../models/flow-step.model';
 import { FormAnswer } from '../models/form-answer.model';
-import { IntegrityFlag } from '../models/integrity-flag.model';
-import { InterviewMode } from '../models/interview-result.model';
-import { StepInvite } from '../models/step-invite.model';
 import { StageCount } from '../models/stage-count.model';
 import { TestAnswer } from '../models/test-answer.model';
 import { ActivityService } from './activity.service';
-import { DemoStoreService } from './demo-store.service';
-import { FlowPathService } from './flow-path.service';
-import { HelperService } from './helper.service';
+import { SILENT } from './api-error.interceptor';
 import { JobService } from './job.service';
 import { ResumeMatchService } from './resume-match.service';
 
 const PASSED_INTERVIEW: ReadonlySet<CandidateStage> = new Set(['interview-passed', 'shortlisted', 'selected']);
 const SHORTLIST: ReadonlySet<CandidateStage> = new Set(['shortlisted', 'selected']);
 
-const STAGE_EVENTS: Record<CandidateStage, { icon: string; tone: Activity['tone']; text: string }> = {
-  'form-failed': { icon: 'profile', tone: 'reject', text: 'moved back to the form' },
-  'resume-failed': { icon: 'file-search', tone: 'reject', text: 'moved back to the resume match' },
-  'test-invited': { icon: 'form', tone: 'neutral', text: 'sent back to the tests' },
-  'coding-failed': { icon: 'code', tone: 'reject', text: 'moved back to the coding test' },
-  'assessment-failed': { icon: 'form', tone: 'reject', text: 'moved back to the test stage' },
-  'interview-invited': { icon: 'mail', tone: 'neutral', text: 'invited to the AI interview' },
-  'interview-failed': { icon: 'audio', tone: 'reject', text: 'did not pass the AI interview' },
-  'interview-passed': { icon: 'audio', tone: 'pass', text: 'moved to passed interview' },
-  shortlisted: { icon: 'star', tone: 'pass', text: 'added to the shortlist' },
-  selected: { icon: 'trophy', tone: 'pass', text: 'selected for the job' },
-  'not-selected': { icon: 'stop', tone: 'reject', text: 'marked as not selected' },
-};
-
-/** Holds static data for now. Replace each method body with an HttpClient call later. */
+/** HR pages load everyone. Candidate pages load only the person who is applying. */
 @Injectable({ providedIn: 'root' })
 export class CandidateService {
+  private readonly http = inject(HttpClient);
   private readonly jobService = inject(JobService);
   private readonly activityService = inject(ActivityService);
-  private readonly flowPath = inject(FlowPathService);
-  private readonly helper = inject(HelperService);
   private readonly resumeMatch = inject(ResumeMatchService);
-  private readonly candidateList = inject(DemoStoreService).savedSignal<Candidate[]>('candidates', CANDIDATES);
+  private readonly candidateList = signal<Candidate[]>([]);
 
   readonly candidates = this.candidateList.asReadonly();
+
+  load(): Observable<Candidate[]> {
+    return this.http.get<Candidate[]>('/api/candidates').pipe(tap((candidates) => this.candidateList.set(candidates)));
+  }
+
+  /** Leaves the list empty when this person no longer exists. Then they verify again. */
+  loadOne(candidateId: string | null): Observable<Candidate | null> {
+    this.candidateList.set([]);
+    if (!candidateId) {
+      return of(null);
+    }
+    return this.http.get<Candidate>(`/api/candidates/${candidateId}`, { context: new HttpContext().set(SILENT, true) }).pipe(
+      tap((candidate) => this.keep(candidate)),
+      catchError(() => of(null)),
+    );
+  }
+
+  hasApplied(jobId: string, email: string): Observable<boolean> {
+    return this.http.post<{ applied: boolean }>(`/api/public/jobs/${jobId}/applied`, { email }).pipe(map(({ applied }) => applied));
+  }
+
+  /** Returns the application this person already has, or null for someone new. */
+  verify(jobId: string, person: { name: string; email: string; phone: string; code: string }): Observable<Candidate | null> {
+    return this.http.post<{ candidate: Candidate | null }>(
+      `/api/public/jobs/${jobId}/verify`, person, { context: new HttpContext().set(SILENT, true) },
+    ).pipe(
+      map(({ candidate }) => candidate),
+      tap((candidate) => candidate && this.keep(candidate)),
+    );
+  }
 
   /** Pass ConstantExtension.ALL for every job. */
   forJob(jobId: string): Candidate[] {
@@ -57,11 +67,6 @@ export class CandidateService {
 
   findCandidate(candidateId: string): Candidate | undefined {
     return this.candidateList().find((candidate) => candidate.id === candidateId);
-  }
-
-  findByEmail(jobId: string, email: string): Candidate | undefined {
-    const wanted = email.trim().toLowerCase();
-    return this.forJob(jobId).find((candidate) => candidate.email === wanted);
   }
 
   stageCounts(jobId: string): StageCount[] {
@@ -84,54 +89,40 @@ export class CandidateService {
       .sort((first, second) => (second.interview?.overall ?? 0) - (first.interview?.overall ?? 0));
   }
 
-  updateStage(candidateId: string, stage: CandidateStage): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.moveStage([candidateId], stage)),
-    );
-  }
-
-  /** Changes the stage at once. The pipeline board and bulk actions use this. */
-  moveStage(candidateIds: string[], stage: CandidateStage): void {
+  /** Shows the new stage at once, then saves it. If saving fails, the real stages come back. */
+  moveStage(candidateIds: string[], stage: CandidateStage): Observable<Candidate[]> {
     const wanted = new Set(candidateIds);
-    const moved = this.candidateList().filter((candidate) => wanted.has(candidate.id));
     this.candidateList.update((list) =>
       list.map((candidate) => (wanted.has(candidate.id) ? { ...candidate, stage, movedByAdmin: true, nextInvite: null } : candidate)),
     );
-    const { icon, tone, text } = STAGE_EVENTS[stage];
-    const who = moved.length === 1 ? moved[0].name : `${moved.length} candidates`;
-    this.activityService.log(icon, tone, `${who} ${text}`, moved.length === 1 ? moved[0].id : null);
+    return this.http.post<Candidate[]>('/api/candidates/stage', { candidateIds, stage }).pipe(
+      tap((saved) => {
+        this.replace(saved);
+        this.activityService.load().subscribe();
+      }),
+      catchError((error: unknown) => this.load().pipe(switchMap(() => throwError(() => error)))),
+    );
   }
 
   submitForm(draft: ApplicationDraft, formAnswers: FormAnswer[]): Observable<Candidate> {
-    const accepted = formAnswers.every((answer) => answer.accepted);
-    return this.sendStep(draft, 'form', 'the form', { formAnswers }, accepted ? null : 'form-failed');
+    return this.sendStep(draft, 'form', { formAnswers });
   }
 
   submitResume(draft: ApplicationDraft, text: string): Observable<Candidate> {
-    const resumeReport = this.resumeMatch.match(text, this.jobService.getResumeSetup(draft.jobId));
-    const passed = resumeReport.score >= this.jobService.passMark(draft.jobId, 'resume-match');
-    const result = { resumeReport, resumeMatch: Math.round(resumeReport.score * 10) };
-    return this.sendStep(draft, 'resume-match', 'the resume step', result, passed ? null : 'resume-failed');
+    return this.sendStep(draft, 'resume-match', { resumeReport: this.resumeMatch.match(text, this.jobService.getResumeSetup(draft.jobId)) });
   }
 
   submitTest(draft: ApplicationDraft, testScore: number, testAnswers: TestAnswer[]): Observable<Candidate> {
-    const passed = testScore >= this.jobService.passMark(draft.jobId, 'assessment');
-    return this.sendStep(draft, 'assessment', 'the test', { testScore, testAnswers }, passed ? null : 'assessment-failed');
+    return this.sendStep(draft, 'assessment', { testScore, testAnswers });
   }
 
   submitCoding(draft: ApplicationDraft, coding: CodingResult): Observable<Candidate> {
-    const passed = coding.score >= this.jobService.passMark(draft.jobId, 'coding-test');
-    return this.sendStep(draft, 'coding-test', 'the coding test', { coding }, passed ? null : 'coding-failed');
+    return this.sendStep(draft, 'coding-test', { coding });
   }
 
   /** Sends the waiting link now, instead of at the planned time. */
-  sendInviteNow(candidateId: string): void {
-    const candidate = this.findCandidate(candidateId);
-    if (candidate?.nextInvite) {
-      this.patch(candidateId, { nextInvite: { ...candidate.nextInvite, sendAt: new Date().toISOString() } });
-      this.activityService.log('mail', 'neutral', `The link to ${candidate.nextInvite.stepName} was sent to ${candidate.name}`, candidateId);
-    }
+  sendInviteNow(candidateId: string): Observable<Candidate> {
+    return this.http.post<Candidate>(`/api/candidates/${candidateId}/invite`, null).pipe(tap((candidate) => this.replace([candidate])));
   }
 
   /** Some flows have no AI interview. Then passing the tests is enough. */
@@ -151,111 +142,18 @@ export class CandidateService {
     }
   }
 
-  saveDetails(candidateId: string, details: Partial<Candidate>): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.patch(candidateId, details)),
-    );
+  saveDetails(candidateId: string, details: CandidateDetails): Observable<Candidate> {
+    return this.http
+      .put<Candidate>(`/api/candidates/${candidateId}/details`, details)
+      .pipe(tap((candidate) => this.replace([candidate])));
   }
 
-  finishInterview(candidateId: string, mode: InterviewMode, seconds: number, tabSwitches: number): void {
-    const candidate = this.findCandidate(candidateId);
-    if (!candidate) {
-      return;
-    }
-    const interview = buildSampleInterview(this.jobService.getInterviewSetup(candidate.jobId), mode, seconds);
-    if (tabSwitches > 0) {
-      interview.risk = 'medium';
-      interview.flags = [
-        this.leftWindow(tabSwitches, 'the interview'),
-      ];
-    }
-    const passed = interview.overall >= this.jobService.passMark(candidate.jobId, 'ai-interview');
-    const saved: Candidate = { ...candidate, interview };
-    this.patch(candidateId, {
-      interview,
-      stage: passed ? this.stageAfter(saved) : 'interview-failed',
-      nextInvite: passed ? this.inviteAfter(saved, 'ai-interview') : null,
-    });
-  }
-
-  /** Saves one step, then opens the next one only if this one was passed. */
-  private sendStep(
-    draft: ApplicationDraft, type: FlowStepType, stepName: string, result: Partial<Candidate>, failed: CandidateStage | null,
-  ): Observable<Candidate> {
-    const current = this.findCandidate(draft.candidateId ?? '') ?? this.newCandidate(draft);
-    const left = draft.tabSwitches ? [this.leftWindow(draft.tabSwitches, stepName)] : [];
-    const saved: Candidate = { ...current, ...result, testFlags: [...current.testFlags, ...draft.flags, ...left] };
-    const stopped = !!failed || current.stage === 'not-selected';
-    const candidate: Candidate = {
-      ...saved,
-      stage: current.stage === 'not-selected' ? current.stage : (failed ?? this.stageAfter(saved)),
-      nextInvite: stopped ? null : this.inviteAfter(saved, type),
-    };
-    return of(candidate).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.candidateList.update((list) => [candidate, ...list.filter((person) => person.id !== candidate.id)])),
-    );
-  }
-
-  /** The stage for the first step this person has not done yet. */
-  private stageAfter(candidate: Candidate): CandidateStage {
-    const next = this.waitingStep(candidate);
-    if (next) {
-      return next.type === 'ai-interview' ? 'interview-invited' : 'test-invited';
-    }
-    return candidate.interview ? 'interview-passed' : 'interview-invited';
-  }
-
-  private waitingStep(candidate: Candidate): FlowStep | undefined {
-    return this.jobService.path(candidate.jobId).find((step) => step.type !== 'human-interview' && !this.hasDone(candidate, step.type));
-  }
-
-  /** Plans the message with the next link, at the time HR chose for the step that was just passed. */
-  private inviteAfter(candidate: Candidate, type: FlowStepType): StepInvite | null {
-    const passed = this.jobService.path(candidate.jobId).find((step) => step.type === type);
-    const next = this.waitingStep(candidate);
-    if (!passed || !next) {
-      return null;
-    }
-    const sendAt = this.flowPath.sendAt(passed);
-    const when = sendAt.getTime() > Date.now() ? `goes out on ${this.helper.formatWhen(sendAt)}` : 'was sent';
-    this.activityService.log('mail', 'pass', `${candidate.name} passed ${passed.name}. The link to ${next.name} ${when}`, candidate.id);
-    return { stepName: next.name, sendAt: sendAt.toISOString() };
-  }
-
-  private leftWindow(times: number, stepName: string): IntegrityFlag {
-    return { time: 'Total', label: 'Left the window', detail: `${times} ${times === 1 ? 'time' : 'times'} during ${stepName}.` };
-  }
-
-  private newCandidate({ jobId, name, email, phone }: ApplicationDraft): Candidate {
-    return {
-      id: `${jobId}-${this.forJob(jobId).length + 1}`,
-      jobId,
-      name,
-      email: email.trim().toLowerCase(),
-      phone,
-      city: '',
-      currentRole: '',
-      experienceYears: 0,
-      noticePeriod: '',
-      skills: [],
-      education: '',
-      source: 'Career page',
-      currentCtc: null,
-      expectedCtc: null,
-      workHistory: [],
-      appliedOn: new Date().toISOString(),
-      formAnswers: [],
-      testScore: null,
-      testAnswers: [],
-      coding: null,
-      testFlags: [],
-      resumeMatch: null,
-      stage: 'test-invited',
-      movedByAdmin: false,
-      interview: null,
-    };
+  /** The backend compares the score with the pass mark, and decides which step opens next. */
+  private sendStep(draft: ApplicationDraft, type: FlowStepType, result: Partial<Candidate>): Observable<Candidate> {
+    const { jobId, name, email, phone, flags, tabSwitches } = draft;
+    return this.http
+      .post<Candidate>('/api/candidates/steps', { jobId, name, email, phone, flags, tabSwitches, type, ...result })
+      .pipe(tap((candidate) => this.keep(candidate)));
   }
 
   /** True for a pass, and for anyone HR moved forward by hand. */
@@ -266,9 +164,12 @@ export class CandidateService {
     return (candidate.testScore ?? 0) >= passMark || candidate.stage === 'interview-invited' || candidate.interview !== null;
   }
 
-  private patch(candidateId: string, changes: Partial<Candidate>): void {
-    this.candidateList.update((list) =>
-      list.map((candidate) => (candidate.id === candidateId ? { ...candidate, ...changes } : candidate)),
-    );
+  private keep(candidate: Candidate): void {
+    this.candidateList.update((list) => [candidate, ...list.filter((person) => person.id !== candidate.id)]);
+  }
+
+  private replace(saved: Candidate[]): void {
+    const byId = new Map(saved.map((candidate) => [candidate.id, candidate]));
+    this.candidateList.update((list) => list.map((candidate) => byId.get(candidate.id) ?? candidate));
   }
 }

@@ -1,20 +1,25 @@
-import { Injectable, inject } from '@angular/core';
-import { ConstantExtension } from '../constants/constant-extension';
-import { NOTES } from '../data/mock-activity';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 import { CandidateNote } from '../models/candidate-note.model';
-import { DemoStoreService } from './demo-store.service';
 
-/** Private notes the hiring team writes about a candidate. */
+/** Private notes the hiring team writes about a candidate, newest first. */
 @Injectable({ providedIn: 'root' })
 export class NoteService {
-  private readonly state = inject(DemoStoreService).savedSignal<Record<string, CandidateNote[]>>('notes', NOTES);
+  private readonly http = inject(HttpClient);
+  private readonly state = signal<CandidateNote[]>([]);
 
-  forCandidate(candidateId: string): CandidateNote[] {
-    return this.state()[candidateId] ?? [];
+  load(): Observable<CandidateNote[]> {
+    return this.http.get<CandidateNote[]>('/api/notes').pipe(tap((notes) => this.state.set(notes)));
   }
 
-  add(candidateId: string, text: string): void {
-    const note: CandidateNote = { author: ConstantExtension.ADMIN_NAME, text: text.trim(), at: new Date().toISOString() };
-    this.state.update((notes) => ({ ...notes, [candidateId]: [note, ...(notes[candidateId] ?? [])] }));
+  forCandidate(candidateId: string): CandidateNote[] {
+    return this.state().filter((note) => note.candidateId === candidateId);
+  }
+
+  add(candidateId: string, text: string): Observable<CandidateNote> {
+    return this.http
+      .post<CandidateNote>('/api/notes', { candidateId, text })
+      .pipe(tap((note) => this.state.update((notes) => [note, ...notes])));
   }
 }

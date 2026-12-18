@@ -13,5 +13,9 @@ export interface InterviewResult {
   answers: InterviewAnswer[];
   risk: IntegrityRisk;
   flags: IntegrityFlag[];
+  /** Checks HR turned on that never started. Missing on older interviews. */
+  checksNotRun?: string[];
+  /** Null or missing when nothing was recorded. */
+  recordingId?: string | null;
   summary: string;
 }

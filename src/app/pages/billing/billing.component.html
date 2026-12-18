@@ -19,7 +19,7 @@
 </section>
 
 <section class="plans">
-  @for (plan of plans; track plan.id) {
+  @for (plan of plans(); track plan.id) {
     <article class="panel" [class.current]="plan.id === currentPlan()">
       <h2>{{ plan.name }}</h2>
       <p class="muted">{{ plan.summary }}</p>
@@ -46,7 +46,7 @@
 
 <section class="panel">
   <h2>Invoices</h2>
-  <nz-table #table [nzData]="invoices" [nzShowPagination]="false" nzSize="middle" [nzScroll]="{ x: '520px' }">
+  <nz-table #table [nzData]="invoices()" [nzShowPagination]="false" nzSize="middle" [nzScroll]="{ x: '520px' }">
     <thead>
       <tr><th>Invoice</th><th>Date</th><th>Plan</th><th nzAlign="right">Amount</th><th>Status</th></tr>
     </thead>

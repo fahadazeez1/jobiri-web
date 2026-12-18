@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { CandidateService } from '../../core/services/candidate.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
 import { SavedJobService } from '../../core/services/saved-job.service';
@@ -19,7 +18,6 @@ const MAX_SIMILAR = 3;
 })
 export class PublicJob {
   private readonly jobService = inject(JobService);
-  private readonly candidateService = inject(CandidateService);
   private readonly savedJobService = inject(SavedJobService);
   private readonly helper = inject(HelperService);
 
@@ -28,7 +26,7 @@ export class PublicJob {
   protected readonly organisation = ConstantExtension.ORGANISATION;
   protected readonly job = computed(() => this.jobService.findJob(this.jobId()));
   protected readonly saved = computed(() => this.savedJobService.savedIds().includes(this.jobId()));
-  protected readonly applicants = computed(() => this.candidateService.forJob(this.jobId()).length);
+  protected readonly applicants = computed(() => this.jobService.applicantCount(this.jobId()));
   protected readonly timing = computed(() => {
     const job = this.job();
     if (!job?.postedOn) {

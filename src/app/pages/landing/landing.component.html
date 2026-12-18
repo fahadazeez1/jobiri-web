@@ -22,16 +22,16 @@
       <div class="proof" aria-label="Sample candidate">
         <div class="question">
           <div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
-          <p>{{ bestAnswer?.question }}</p>
+          <p>{{ bestAnswer.question }}</p>
         </div>
-        <blockquote>{{ bestAnswer?.answer }}</blockquote>
+        <blockquote>{{ bestAnswer.answer }}</blockquote>
         <div class="person">
           <app-avatar [name]="best.name" [size]="52" />
-          <div><strong>{{ best.name }}</strong><span>{{ best.currentRole }}</span></div>
-          <app-score-badge [score]="best.interview?.overall ?? 0" />
+          <div><strong>{{ best.name }}</strong><span>{{ best.role }}</span></div>
+          <app-score-badge [score]="best.score" />
         </div>
-        <app-flow-track [stage]="best.stage" />
-        <p class="why"><nz-icon nzType="check-circle" /> {{ bestAnswer?.note }}</p>
+        <app-flow-track stage="shortlisted" />
+        <p class="why"><nz-icon nzType="check-circle" /> {{ bestAnswer.note }}</p>
       </div>
     }
   </section>
@@ -70,11 +70,11 @@
       </p>
     </div>
     <ul>
-      @for (person of finalists; track person.id) {
+      @for (person of finalists; track person.name) {
         <li>
           <app-avatar [name]="person.name" [size]="46" />
-          <div><strong>{{ person.name }}</strong><span>{{ person.interview?.summary }}</span></div>
-          <app-score-badge [score]="person.interview?.overall ?? 0" />
+          <div><strong>{{ person.name }}</strong><span>{{ person.summary }}</span></div>
+          <app-score-badge [score]="person.score" />
         </li>
       }
     </ul>

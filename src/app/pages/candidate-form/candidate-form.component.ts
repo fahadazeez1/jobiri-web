@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { finalize } from 'rxjs';
 import { FormValues } from '../../core/models/form-value.model';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
@@ -50,7 +51,7 @@ export class CandidateForm {
       return;
     }
     this.sending.set(true);
-    this.candidateService.submitForm(this.draft(), this.formService.toAnswers(questions, this.values())).subscribe((candidate) => {
+    this.candidateService.submitForm(this.draft(), this.formService.toAnswers(questions, this.values())).pipe(finalize(() => this.sending.set(false))).subscribe((candidate) => {
       this.applicationService.stepSent(candidate.id);
       void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]);
     });

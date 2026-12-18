@@ -84,12 +84,14 @@ export class Interviews {
   });
 
   protected finish(meeting: MeetingView): void {
-    this.meetingService.setStatus(meeting.id, 'done');
-    this.message.success(`Interview with ${meeting.candidate.name} marked as done`);
+    this.meetingService.setStatus(meeting.id, 'done').subscribe(() =>
+      this.message.success(`Interview with ${meeting.candidate.name} marked as done`),
+    );
   }
 
   protected cancel(meeting: MeetingView): void {
-    this.meetingService.setStatus(meeting.id, 'cancelled');
-    this.message.success(`Interview with ${meeting.candidate.name} cancelled`);
+    this.meetingService.setStatus(meeting.id, 'cancelled').subscribe(() =>
+      this.message.success(`Interview with ${meeting.candidate.name} cancelled`),
+    );
   }
 }

@@ -83,7 +83,7 @@
                 <a [routerLink]="['/admin/candidates', row.person.id]">{{ row.person.name }}</a>
                 <app-stage-tag [stage]="row.person.stage" />
                 @if (row.person.interview?.risk === 'high') {
-                  <span class="chip alert"><nz-icon nzType="warning" />Check the recording</span>
+                  <span class="chip alert"><nz-icon nzType="warning" />Check the flags</span>
                 }
               </div>
               <p>{{ row.person.currentRole || 'New applicant' }}</p>

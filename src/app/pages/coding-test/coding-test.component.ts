@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { CodingQuestion } from '../../core/models/coding-question.model';
 import { CodingAnswer } from '../../core/models/coding-result.model';
@@ -100,9 +101,8 @@ export class CodingTest {
     const earned = answers.reduce((sum, answer) => sum + answer.earned, 0);
     const score = this.round((earned / total) * ConstantExtension.MAX_SCORE);
     const minutesTaken = Math.max(1, Math.round(minutes - this.secondsLeft() / 60));
-    this.candidateService.submitCoding(this.draft(), { score, minutesTaken, answers }).subscribe((candidate) => {
+    this.candidateService.submitCoding(this.draft(), { score, minutesTaken, answers }).pipe(finalize(() => this.submitting.set(false))).subscribe((candidate) => {
       this.applicationService.stepSent(candidate.id);
-      this.submitting.set(false);
     });
   }
 

@@ -7,12 +7,10 @@ import { NzDropdownModule } from 'ng-zorro-antd/dropdown';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { debounceTime } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { Job, JobStatus } from '../../core/models/job.model';
 import { CandidateService } from '../../core/services/candidate.service';
-import { DemoStoreService } from '../../core/services/demo-store.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
 import { JobIcon } from '../../shared/job-icon/job-icon.component';
@@ -23,7 +21,7 @@ const STATUS_LABELS: Record<JobStatus, string> = { live: 'Live', draft: 'Draft',
 @Component({
   selector: 'app-job-list',
   imports: [
-    FormsModule, RouterLink, NzButtonModule, NzDropdownModule, NzIconModule, NzInputModule, NzPopconfirmModule, JobIcon, ShareJob,
+    FormsModule, RouterLink, NzButtonModule, NzDropdownModule, NzIconModule, NzInputModule, JobIcon, ShareJob,
   ],
   templateUrl: './job-list.component.html',
   styleUrl: './job-list.component.scss',
@@ -32,7 +30,6 @@ export class JobList {
   private readonly jobService = inject(JobService);
   private readonly candidateService = inject(CandidateService);
   private readonly helper = inject(HelperService);
-  private readonly store = inject(DemoStoreService);
   private readonly message = inject(NzMessageService);
 
   protected readonly sharing = signal<Job | null>(null);
@@ -77,12 +74,9 @@ export class JobList {
   });
 
   protected setStatus(job: Job, status: JobStatus): void {
-    this.jobService.setStatus(job.id, status);
-    this.message.success(status === 'closed' ? `${job.title} is closed to new applicants` : `${job.title} is live again`);
-  }
-
-  protected reset(): void {
-    this.store.reset();
+    this.jobService.setStatus(job.id, status).subscribe(() =>
+      this.message.success(status === 'closed' ? `${job.title} is closed to new applicants` : `${job.title} is live again`),
+    );
   }
 
   private timing(job: Job): string {

@@ -120,6 +120,14 @@
             <nz-input-number [(ngModel)]="shortlistSize" [nzMin]="1" [nzMax]="20" nzSize="small" />
             candidates to me
           </label>
+          @if (hasAiInterview()) {
+            <label class="muted">
+              Suggest them after
+              <nz-input-number [(ngModel)]="suggestAfter" [nzMin]="1" [nzMax]="999" nzSize="small" nzPlaceHolder="?" [nzStatus]="suggestAfter() === null ? 'warning' : ''" />
+              people finish the AI interview
+            </label>
+            <p class="muted small">If you close the job earlier, you get the suggestion then. You still choose who is selected.</p>
+          }
         </div>
       </li>
     </ol>
@@ -139,7 +147,7 @@
 } @else {
   <section class="panel">
     <h1>This job doesn't exist</h1>
-    <p class="muted">The link may be wrong, or the demo data was reset.</p>
+    <p class="muted">The link may be wrong.</p>
     <a routerLink="/admin/jobs">Back to jobs</a>
   </section>
 }

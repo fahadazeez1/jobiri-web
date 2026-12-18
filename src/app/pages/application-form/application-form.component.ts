@@ -8,6 +8,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
@@ -45,6 +46,11 @@ export class ApplicationForm {
   protected readonly noticePeriods = this.masterLookupService.getLookup('noticePeriod');
   protected readonly draft = this.applicationService.draft;
   protected readonly hasInterview = computed(() => this.jobService.hasStep(this.jobId(), 'ai-interview'));
+  protected readonly recordingText = computed(() =>
+    this.jobService.recordsVideo(this.jobId())
+      ? 'The interview is recorded, and the hiring team can watch the video and hear my voice.'
+      : 'The interview is not recorded.',
+  );
   protected readonly loading = signal(false);
   protected readonly resumeError = signal('');
 
@@ -107,10 +113,10 @@ export class ApplicationForm {
       return;
     }
     const { city, currentRole, experienceYears, noticePeriod, expectedCtc, skills } = this.form.getRawValue();
-    const resumeMatch = this.resumeReport ? {} : { resumeMatch: 86 };
     this.loading.set(true);
     this.candidateService
-      .saveDetails(candidateId, { city, currentRole, experienceYears, noticePeriod, expectedCtc, skills, phone: this.draft().phone, ...resumeMatch })
+      .saveDetails(candidateId, { city, currentRole, experienceYears, noticePeriod, expectedCtc, skills, phone: this.draft().phone })
+      .pipe(finalize(() => this.loading.set(false)))
       .subscribe(() => void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]));
   }
 }

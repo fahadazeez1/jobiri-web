@@ -1,12 +1,7 @@
-import { Injectable, computed, inject } from '@angular/core';
-import { Observable, delay, of, tap } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, forkJoin, map, switchMap, tap } from 'rxjs';
 import { ConstantExtension } from '../constants/constant-extension';
-import { CODING_SETUPS } from '../data/mock-coding';
-import { FORM_SETUPS } from '../data/mock-forms';
-import { ASSESSMENT_SETUPS } from '../data/mock-assessments';
-import { JOBS } from '../data/mock-data';
-import { RESUME_SETUPS } from '../data/mock-resumes';
-import { INTERVIEW_SETUPS, buildDefaultInterview } from '../data/mock-interviews';
 import { AssessmentQuestion } from '../models/assessment-question.model';
 import { AssessmentSetup } from '../models/assessment-setup.model';
 import { CodingQuestion } from '../models/coding-question.model';
@@ -14,33 +9,68 @@ import { CodingSetup } from '../models/coding-setup.model';
 import { FormQuestion } from '../models/form-question.model';
 import { FormSetup } from '../models/form-setup.model';
 import { FlowStep, FlowStepType } from '../models/flow-step.model';
+import { InterviewScript } from '../models/interview-script.model';
 import { InterviewSetup } from '../models/interview-setup.model';
 import { Job, JobStatus } from '../models/job.model';
+import { JobSetup, SetupContents, SetupType } from '../models/job-setup.model';
 import { LookupItem } from '../models/lookup-item.model';
+import { PublicJobs } from '../models/public-jobs.model';
 import { ResumeSetup } from '../models/resume-setup.model';
 import { CodeRunnerService } from './code-runner.service';
-import { DemoStoreService } from './demo-store.service';
 import { FlowPathService } from './flow-path.service';
 import { HelperService } from './helper.service';
 
 const FUNCTION_NAME = /^[A-Za-z_$][\w$]*$/;
 
-/** Holds static data for now. Replace each method body with an HttpClient call later. */
+const EMPTY_SCRIPT: InterviewScript = {
+  language: 'English', voice: 'asha', speed: 'normal', durationMinutes: 0, greeting: '', questions: [], closing: '',
+  silenceSeconds: 8, silenceReply: '', timeUpReply: '', candidateQuestionReply: '',
+};
+/** Only seen for a moment when a job does not exist. Every real job has its own from the backend. */
+const EMPTY_INTERVIEW: InterviewSetup = {
+  jobId: '', modes: ['video'], scripts: { video: EMPTY_SCRIPT, phone: EMPTY_SCRIPT },
+  calling: { fromHour: 10, toHour: 18, attempts: 1, retryHours: 1, voicemail: '' },
+  skills: [], neverAsk: '', instructions: '', integrityChecks: [],
+};
+
+type SetupsByJob = { [Type in SetupType]: Record<string, SetupContents[Type]> };
+
+const NO_SETUPS: SetupsByJob = { interview: {}, assessment: {}, form: {}, coding: {}, resume: {} };
+
+/** Jobs and their questions. load() or loadPublic() fills it before a page opens. */
 @Injectable({ providedIn: 'root' })
 export class JobService {
+  private readonly http = inject(HttpClient);
   private readonly helper = inject(HelperService);
-  private readonly store = inject(DemoStoreService);
   private readonly codeRunner = inject(CodeRunnerService);
   private readonly flowPath = inject(FlowPathService);
-  private readonly jobList = this.store.savedSignal<Job[]>('jobs', JOBS);
-  private readonly setups = this.store.savedSignal<Record<string, InterviewSetup>>('interviews', INTERVIEW_SETUPS);
-  private readonly assessments = this.store.savedSignal<Record<string, AssessmentSetup>>('assessments', ASSESSMENT_SETUPS);
-  private readonly forms = this.store.savedSignal<Record<string, FormSetup>>('forms', FORM_SETUPS);
-  private readonly codingSetups = this.store.savedSignal<Record<string, CodingSetup>>('coding', CODING_SETUPS);
-
-  private readonly resumeSetups = this.store.savedSignal<Record<string, ResumeSetup>>('resumes', RESUME_SETUPS);
+  private readonly jobList = signal<Job[]>([]);
+  private readonly setups = signal<SetupsByJob>(NO_SETUPS);
+  private readonly applicants = signal<Record<string, number>>({});
 
   readonly jobs = this.jobList.asReadonly();
+
+  /** Everything, for HR. */
+  load(): Observable<void> {
+    return forkJoin([this.http.get<Job[]>('/api/jobs'), this.http.get<JobSetup[]>('/api/job-setups')]).pipe(
+      map(([jobs, setups]) => this.fill(jobs, setups)),
+    );
+  }
+
+  /** Live jobs only, without the interview questions and expected answers. */
+  loadPublic(jobId?: string): Observable<void> {
+    return this.http.get<PublicJobs>('/api/public/jobs', { params: jobId ? { jobId } : {} }).pipe(
+      map(({ jobs, setups, applicants }) => {
+        this.fill(jobs, setups);
+        this.applicants.set(applicants);
+      }),
+    );
+  }
+
+  /** How many people applied. For the pages candidates see. */
+  applicantCount(jobId: string): number {
+    return this.applicants()[jobId] ?? 0;
+  }
 
   /** Options for a job dropdown. */
   readonly jobOptions = computed<LookupItem[]>(() => this.jobList().map((job) => ({ label: job.title, value: job.id })));
@@ -65,89 +95,82 @@ export class JobService {
   }
 
   createJob(job: Omit<Job, 'id'>): Observable<Job> {
-    const slug = this.helper.toSlug(job.title) || 'job';
-    const id = this.findJob(slug) ? `${slug}-${this.jobList().length + 1}` : slug;
-    const created: Job = { ...job, id };
-    return of(created).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.jobList.update((jobs) => [created, ...jobs])),
+    return this.http.post<Job>('/api/jobs', job).pipe(
+      // The backend also writes a first set of interview questions.
+      tap((created) => this.jobList.update((jobs) => [created, ...jobs])),
+      switchMap((created) => this.load().pipe(map(() => created))),
     );
   }
 
-  saveFlow(jobId: string, steps: FlowStep[], shortlistSize: number, publishedOn: string | null): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() =>
-        this.jobList.update((jobs) =>
-          jobs.map((job) =>
-            job.id === jobId
-              ? { ...job, steps, shortlistSize, ...(publishedOn ? { status: 'live' as const, postedOn: publishedOn } : {}) }
-              : job,
-          ),
-        ),
-      ),
+  /** The AI writes and saves the form, the test and the interview of a new job. */
+  writeAllQuestions(jobId: string): Observable<void> {
+    return this.http.post<JobSetup[]>(`/api/jobs/${jobId}/questions`, null).pipe(
+      map((setups) => setups.forEach(({ type, content }) => this.setups.update((all) => ({ ...all, [type]: { ...all[type], [jobId]: content } })))),
     );
   }
 
-  setStatus(jobId: string, status: JobStatus): void {
-    this.jobList.update((jobs) => jobs.map((job) => (job.id === jobId ? { ...job, status } : job)));
+  /** A new set from the AI. It never repeats the questions in avoid. */
+  writeQuestions<Question>(jobId: string, type: SetupType, avoid: string[]): Observable<Question[]> {
+    return this.http.post<{ questions: Question[] }>(`/api/jobs/${jobId}/questions/${type}`, { avoid }).pipe(map(({ questions }) => questions));
+  }
+
+  saveFlow(jobId: string, steps: FlowStep[], shortlistSize: number, suggestAfter: number | null, publish: boolean): Observable<Job> {
+    return this.http.put<Job>(`/api/jobs/${jobId}/flow`, { steps, shortlistSize, suggestAfter, publish }).pipe(tap((job) => this.replace(job)));
+  }
+
+  /** Puts the best people on the shortlist without waiting for the number HR chose. Load people and jobs again after it. */
+  suggestNow(jobId: string): Observable<void> {
+    return this.http.post<void>(`/api/jobs/${jobId}/suggestion`, null);
+  }
+
+  setStatus(jobId: string, status: JobStatus): Observable<Job> {
+    return this.http.put<Job>(`/api/jobs/${jobId}/status`, { status }).pipe(tap((job) => this.replace(job)));
   }
 
   getInterviewSetup(jobId: string): InterviewSetup {
-    return this.setups()[jobId] ?? buildDefaultInterview(jobId);
+    return this.setups().interview[jobId] ?? EMPTY_INTERVIEW;
+  }
+
+  recordsVideo(jobId: string): boolean {
+    return this.getInterviewSetup(jobId).recordVideo !== false;
   }
 
   saveInterviewSetup(setup: InterviewSetup): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.setups.update((setups) => ({ ...setups, [setup.jobId]: setup }))),
-    );
+    return this.saveSetup('interview', setup);
   }
 
   getAssessmentSetup(jobId: string): AssessmentSetup {
-    return this.assessments()[jobId] ?? { jobId, minutes: ConstantExtension.ASSESSMENT_MINUTES, questions: [] };
+    return this.setups().assessment[jobId] ?? { jobId, minutes: ConstantExtension.ASSESSMENT_MINUTES, questions: [] };
   }
 
   saveAssessmentSetup(setup: AssessmentSetup): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.assessments.update((assessments) => ({ ...assessments, [setup.jobId]: setup }))),
-    );
+    return this.saveSetup('assessment', setup);
   }
 
   getFormSetup(jobId: string): FormSetup {
-    return this.forms()[jobId] ?? { jobId, questions: [] };
+    return this.setups().form[jobId] ?? { jobId, questions: [] };
   }
 
   saveFormSetup(setup: FormSetup): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.forms.update((forms) => ({ ...forms, [setup.jobId]: setup }))),
-    );
+    return this.saveSetup('form', setup);
   }
 
   getCodingSetup(jobId: string): CodingSetup {
-    return this.codingSetups()[jobId] ?? { jobId, minutes: ConstantExtension.CODING_MINUTES, blockPaste: true, questions: [] };
+    return this.setups().coding[jobId] ?? { jobId, minutes: ConstantExtension.CODING_MINUTES, blockPaste: true, questions: [] };
   }
 
   saveCodingSetup(setup: CodingSetup): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.codingSetups.update((setups) => ({ ...setups, [setup.jobId]: setup }))),
-    );
+    return this.saveSetup('coding', setup);
   }
 
   /** Until HR changes it, this comes from the skills and experience in the job post. */
   getResumeSetup(jobId: string): ResumeSetup {
     const job = this.findJob(jobId);
-    return this.resumeSetups()[jobId] ?? { jobId, mainSkills: job?.skills ?? [], goodSkills: [], minYears: parseInt(job?.experience ?? '', 10) || 0 };
+    return this.setups().resume[jobId] ?? { jobId, mainSkills: job?.skills ?? [], goodSkills: [], minYears: parseInt(job?.experience ?? '', 10) || 0 };
   }
 
   saveResumeSetup(setup: ResumeSetup): Observable<boolean> {
-    return of(true).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.resumeSetups.update((setups) => ({ ...setups, [setup.jobId]: setup }))),
-    );
+    return this.saveSetup('resume', setup);
   }
 
   /** True when the step needs questions and HR has not written any yet. */
@@ -214,19 +237,37 @@ export class JobService {
       return `${questions.length} coding ${questions.length === 1 ? 'question' : 'questions'}, ${minutes} minutes`;
     }
     if (step.type === 'ai-interview') {
-      const { modes, scripts } = this.getInterviewSetup(jobId);
-      return modes.map((mode) => `${scripts[mode].durationMinutes} minutes by ${mode}`).join(', or ');
+      return `Up to ${this.getInterviewSetup(jobId).scripts.video.durationMinutes} minutes by video`;
     }
     return step.description;
   }
 
   /** Keeps unsaved steps when HR leaves the flow page to write questions. */
-  keepFlow(jobId: string, steps: FlowStep[], shortlistSize: number): void {
-    this.jobList.update((jobs) => jobs.map((job) => (job.id === jobId ? { ...job, steps, shortlistSize } : job)));
+  keepFlow(jobId: string, steps: FlowStep[], shortlistSize: number, suggestAfter: number | null): void {
+    this.jobList.update((jobs) => jobs.map((job) => (job.id === jobId ? { ...job, steps, shortlistSize, suggestAfter } : job)));
+    this.http.put<Job>(`/api/jobs/${jobId}/flow`, { steps, shortlistSize, suggestAfter, publish: false }).subscribe();
   }
 
   publicLink(jobId: string): string {
     return `${location.origin}/apply/${jobId}`;
+  }
+
+  private saveSetup<Type extends SetupType>(type: Type, setup: SetupContents[Type]): Observable<boolean> {
+    return this.http.put<JobSetup>(`/api/jobs/${setup.jobId}/setups/${type}`, setup).pipe(
+      tap(() => this.setups.update((setups) => ({ ...setups, [type]: { ...setups[type], [setup.jobId]: setup } }))),
+      map(() => true),
+    );
+  }
+
+  private fill(jobs: Job[], setups: JobSetup[]): void {
+    const byJob = structuredClone(NO_SETUPS);
+    setups.forEach(({ jobId, type, content }) => Object.assign(byJob[type], { [jobId]: content }));
+    this.setups.set(byJob);
+    this.jobList.set(jobs);
+  }
+
+  private replace(saved: Job): void {
+    this.jobList.update((jobs) => jobs.map((job) => (job.id === saved.id ? saved : job)));
   }
 
   private optionsProblem(list: string[]): string | null {

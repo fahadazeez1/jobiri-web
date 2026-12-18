@@ -9,6 +9,7 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSegmentedModule } from 'ng-zorro-antd/segmented';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { CallSettings } from '../../core/models/call-settings.model';
 import { InterviewMode } from '../../core/models/interview-result.model';
@@ -47,7 +48,7 @@ export class InterviewSetupPage {
   protected readonly modeNames = MODE_NAMES;
   protected readonly modeOptions: { value: InterviewMode; label: string; detail: string }[] = [
     { value: 'video', label: 'Video', detail: 'In the browser, with camera and voice checks' },
-    { value: 'phone', label: 'Phone', detail: 'The AI calls them. Voice checks only' },
+    { value: 'phone', label: 'Phone', detail: 'Not connected yet. You can prepare the script' },
   ];
   protected readonly hours = Array.from({ length: HOURS_IN_DAY }, (_, hour) => ({
     label: `${hour % 12 || 12}:00 ${hour < 12 ? 'am' : 'pm'}`,
@@ -65,6 +66,9 @@ export class InterviewSetupPage {
     return modes.includes(this.selectedMode()) ? this.selectedMode() : (modes[0] ?? 'video');
   });
   protected readonly script = computed(() => this.setup().scripts[this.mode()]);
+  protected readonly recorded = computed(() => this.setup().recordVideo !== false);
+  /** Phone calls are never filmed, so their script does not mention it. */
+  protected readonly saysRecorded = computed(() => this.mode() === 'video' && this.recorded());
   protected readonly otherMode = computed<InterviewMode>(() => (this.mode() === 'video' ? 'phone' : 'video'));
 
   protected readonly newSkill = signal('');
@@ -134,7 +138,7 @@ export class InterviewSetupPage {
     }
     const setup = this.setup();
     this.saving.set(true);
-    this.jobService.saveInterviewSetup(setup).subscribe(() => {
+    this.jobService.saveInterviewSetup(setup).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Interview saved');
       void this.router.navigate(['/admin/jobs', setup.jobId, 'flow']);
     });
@@ -142,8 +146,8 @@ export class InterviewSetupPage {
 
   private findProblem(): string | null {
     const setup = this.setup();
-    if (!setup.modes.length) {
-      return 'Choose video, phone or both';
+    if (!setup.modes.includes('video')) {
+      return 'Turn on video. Phone calls are not connected yet';
     }
     for (const mode of setup.modes) {
       const problem = this.scriptProblem(setup.scripts[mode]);

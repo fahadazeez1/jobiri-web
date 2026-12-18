@@ -28,3 +28,5 @@ li:last-child { border-bottom: 0; padding-bottom: 0; }
   li .muted { grid-column: 2 / -1; grid-row: 2; }
   tbody th { width: 130px; }
 }
+
+.plan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }

@@ -5,6 +5,7 @@ import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { Candidate } from '../../core/models/candidate.model';
 import { MeetingMode } from '../../core/models/scheduled-interview.model';
 import { ActivityService } from '../../core/services/activity.service';
@@ -122,8 +123,8 @@ export class ScheduleInterview {
         candidateId: person.id, date: this.day(), time: this.time(), minutes: this.minutes(),
         round: this.round(), interviewer: this.interviewer(), mode: this.mode(),
       })
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe((meeting) => {
-        this.saving.set(false);
         this.activityService.log('calendar', 'neutral', `${meeting.round} booked with ${person.name}`, person.id);
         this.message.success(`${meeting.round} booked with ${person.name}`);
         this.candidate.set(null);

@@ -90,12 +90,13 @@
   } @empty {
     <li class="panel empty">
       <h2>No coding questions yet</h2>
-      <p class="muted">Write your own, or start from a ready-made one and change it.</p>
+      <p class="muted">Let the AI write them, write your own, or start from a ready-made one.</p>
     </li>
   }
 </ol>
 
 <div class="actions">
+  <app-write-questions [jobId]="jobId()" type="coding" [questions]="setup().questions" (written)="useQuestions($event)" />
   <button nz-button nzSize="large" (click)="add()"><nz-icon nzType="plus" />Write a question</button>
   @for (item of library(); track item.id) {
     <button nz-button nzType="dashed" nzSize="large" (click)="addQuestion(item)"><nz-icon nzType="bulb" />{{ item.title }}</button>

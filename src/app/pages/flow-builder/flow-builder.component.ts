@@ -7,6 +7,7 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { FlowStep, FlowStepType } from '../../core/models/flow-step.model';
 import { NextStepRule, REVIEW, SendUnit, SendWhen } from '../../core/models/next-step-rule.model';
@@ -64,7 +65,7 @@ export class FlowBuilder {
     { type: 'form', name: 'Form', description: 'Ask your own questions', icon: 'profile', tone: 'tone-1', passMark: 0 },
     { type: 'resume-match', name: 'Resume match', description: 'Compares the resume with the job', icon: 'file-search', tone: 'tone-6', passMark: 6 },
     { type: 'assessment', name: 'Assessment', description: '10 questions, 10 minutes', icon: 'form', tone: 'tone-2', passMark: 8 },
-    { type: 'ai-interview', name: 'AI interview', description: '15 minutes by video or phone', icon: 'audio', tone: 'tone-7', passMark: 7.5 },
+    { type: 'ai-interview', name: 'AI interview', description: '15 minutes by video', icon: 'audio', tone: 'tone-7', passMark: 7.5 },
     { type: 'coding-test', name: 'Coding test', description: 'Code that runs against your tests', icon: 'code', tone: 'tone-3', passMark: 7 },
     { type: 'human-interview', name: 'Interview with your team', description: '30 minutes with a person', icon: 'team', tone: 'tone-4', passMark: 7 },
   ];
@@ -72,6 +73,8 @@ export class FlowBuilder {
   protected readonly job = computed(() => this.jobService.findJob(this.jobId()));
   protected readonly steps = linkedSignal<FlowStep[]>(() => this.job()?.steps ?? []);
   protected readonly shortlistSize = linkedSignal(() => this.job()?.shortlistSize ?? 2);
+  protected readonly suggestAfter = linkedSignal<number | null>(() => this.job()?.suggestAfter ?? null);
+  protected readonly hasAiInterview = computed(() => this.steps().some((step) => step.type === 'ai-interview'));
   private readonly kinds = new Map(this.templates.map((template) => [template.type, template]));
   protected readonly kindOf = computed(() => new Map(this.steps().map((step) => [step.id, this.kinds.get(step.type)])));
   protected readonly saving = signal(false);
@@ -144,7 +147,7 @@ export class FlowBuilder {
   }
 
   protected keep(): void {
-    this.jobService.keepFlow(this.jobId(), this.steps(), this.shortlistSize());
+    this.jobService.keepFlow(this.jobId(), this.steps(), this.shortlistSize(), this.waitFor());
   }
 
   protected add(template: StepTemplate): void {
@@ -186,17 +189,38 @@ export class FlowBuilder {
       this.message.warning('Move the interview with your team below the steps candidates take by themselves');
       return;
     }
+    const problem = this.suggestionProblem();
+    if (problem) {
+      this.message.warning(problem);
+      return;
+    }
     const publishing = job.status === 'draft';
     this.saving.set(true);
     this.jobService
-      .saveFlow(job.id, this.steps(), this.shortlistSize(), publishing ? new Date().toISOString() : null)
+      .saveFlow(job.id, this.steps(), this.shortlistSize(), this.suggestAfter(), publishing)
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe(() => {
-        this.saving.set(false);
         this.message.success(publishing ? 'Job published' : 'Hiring flow saved');
         if (publishing) {
           this.sharing.set(this.job() ?? null);
         }
       });
+  }
+
+  private suggestionProblem(): string | null {
+    if (!this.hasAiInterview()) {
+      return null;
+    }
+    const after = this.suggestAfter();
+    if (after === null) {
+      return 'In the Shortlist box, say after how many interviews you want the suggestion';
+    }
+    return after < this.shortlistSize() ? `To suggest ${this.shortlistSize()} people, wait for at least ${this.shortlistSize()} interviews` : null;
+  }
+
+  /** A number that is too small is not kept while HR is still editing. */
+  private waitFor(): number | null {
+    return this.suggestionProblem() ? null : this.suggestAfter();
   }
 
   /** A form goes first, then the resume, and tests go before the interviews. HR can still move them. */

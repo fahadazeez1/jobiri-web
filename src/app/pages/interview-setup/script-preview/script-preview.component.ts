@@ -62,10 +62,11 @@ export class ScriptPreview implements OnDestroy {
   readonly script = input.required<InterviewScript>();
   readonly mode = input.required<InterviewMode>();
   readonly jobTitle = input.required<string>();
+  readonly recorded = input.required<boolean>();
 
   protected readonly labels = LABELS;
   protected readonly title = computed(() => (this.mode() === 'video' ? 'Video interview script' : 'Phone interview script'));
-  protected readonly lines = computed(() => this.scripts.buildLines(this.script(), PREVIEW_NAME, this.jobTitle()));
+  protected readonly lines = computed(() => this.scripts.buildLines(this.script(), PREVIEW_NAME, this.jobTitle(), this.recorded()));
   protected readonly playing = signal<number | null>(null);
   private run = 0;
 

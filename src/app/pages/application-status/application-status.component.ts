@@ -62,7 +62,7 @@ export class ApplicationStatus {
 
   /** Demo shortcut. */
   protected skipWait(): void {
-    this.candidateService.sendInviteNow(this.candidate()?.id ?? '');
+    this.candidateService.sendInviteNow(this.candidate()?.id ?? '').subscribe();
   }
 
   private toMilestone(step: FlowStep, candidate: Candidate | undefined): Milestone {

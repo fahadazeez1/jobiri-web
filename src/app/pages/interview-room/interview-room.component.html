@@ -9,87 +9,98 @@
     <h1>Get ready for your interview</h1>
     <p class="muted">{{ script().questions.length }} main questions, up to {{ script().durationMinutes }} minutes. You will talk with an AI, and it may ask follow-ups.</p>
 
-    @if (setup().modes.length > 1) {
-      <fieldset>
-        <legend>How do you want to talk?</legend>
-        <label [class.chosen]="mode() === 'video'">
-          <input type="radio" name="mode" [checked]="mode() === 'video'" (change)="mode.set('video')" />
-          <span><strong>Video</strong><small>In this browser, now</small></span>
-        </label>
-        <label [class.chosen]="mode() === 'phone'">
-          <input type="radio" name="mode" [checked]="mode() === 'phone'" (change)="mode.set('phone')" />
-          <span><strong>Phone</strong><small>We call {{ draft().phone }}</small></span>
-        </label>
-      </fieldset>
-    }
-
-    @if (mode() === 'video') {
-      <div class="preview">
-        @if (stream()) {
-          <video #selfView autoplay playsinline [muted]="true"></video>
-        } @else {
-          <nz-icon nzType="video-camera" />
-          <button nz-button (click)="turnOnCamera()">Test camera and microphone</button>
-        }
-      </div>
+    <div class="preview">
       @if (stream()) {
-        <p class="ok"><nz-icon nzType="check-circle" /> Your camera and microphone work</p>
+        <video #selfView autoplay playsinline [muted]="true"></video>
+      } @else {
+        <nz-icon nzType="video-camera" />
+        <button nz-button (click)="testDevices()">Test camera and microphone</button>
       }
-      @if (deviceError()) {
-        <p class="warn" role="alert">{{ deviceError() }}</p>
-      }
+    </div>
+    @if (stream()) {
+      <p class="ok"><nz-icon nzType="check-circle" /> Your camera and microphone work</p>
+    }
+    @if (deviceError()) {
+      <p class="warn" role="alert">{{ deviceError() }}</p>
     }
 
     <ul>
-      <li>Sit somewhere quiet, alone, with good light.</li>
-      <li>Keep this window open. Leaving it is flagged for the hiring team.</li>
-      <li>Take your time. Pauses do not lower your score.</li>
+      <li>Sit somewhere quiet, alone, with good light. Headphones help.</li>
+      <li>Keep this window open and stay in front of the camera.</li>
+      @if (checkText()) {
+        <li>We check for {{ checkText() }}. The hiring team sees a note about it, but it never rejects you by itself.</li>
+      }
+      <li>Take your time. Short pauses do not lower your score.</li>
+      @if (recorded()) {
+        <li><strong>This interview is recorded.</strong> The hiring team can watch your video and hear your voice.</li>
+      }
+      <li>Your words are written down and scored by an AI. A person makes the final decision.</li>
     </ul>
-    <button nz-button nzType="primary" nzSize="large" nzBlock (click)="start()">{{ mode() === 'video' ? 'Join the interview' : 'Call me now' }}</button>
-    <p class="demo-bar">Prototype: nothing is recorded or uploaded. Sample answers are typed for you, and the AI uses your browser's voice.</p>
+    <button nz-button nzType="primary" nzSize="large" nzBlock [disabled]="joining()" (click)="join()">
+      @if (joining()) {
+        <app-dot-loader />
+      } @else {
+        Join the interview
+      }
+    </button>
+  </section>
+} @else if (phase() === 'scoring') {
+  <section class="panel narrow" role="status">
+    <h1>Thank you, your interview is over</h1>
+    <p class="muted">Your answers are being scored. This usually takes less than a minute. Please keep this page open.</p>
+    <p class="scoring"><app-dot-loader /></p>
+  </section>
+} @else if (phase() === 'problem') {
+  <section class="panel narrow">
+    <h1>The interview stopped</h1>
+    <p class="warn" role="alert">{{ problem() }}</p>
+    <button nz-button nzType="primary" nzSize="large" class="retry" (click)="phase.set('setup')">Go back and try again</button>
   </section>
 } @else {
   <div class="room">
     <section class="stage">
       <div class="call-bar">
-        <span><i></i>{{ mode() === 'video' ? 'Recording' : 'On call' }}</span>
+        <span><i></i>{{ recorded() ? 'Recording' : 'Live' }}</span>
         <span class="num">{{ elapsed() }}</span>
       </div>
-      <div class="ai" [class.talking]="speaker() === 'ai'">
+      <div class="ai" [class.talking]="call.speaker() === 'ai'">
         <div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
         <strong>AI interviewer</strong>
         <span role="status">{{ status() }}</span>
-        @if (speaker() === 'candidate' && answerLimit()) {
-          <small>You have up to {{ answerLimit() }} seconds</small>
+        @if (call.speaker() === 'candidate' && call.answerLimit()) {
+          <small>You have up to {{ call.answerLimit() }} seconds</small>
         }
       </div>
-      @if (mode() === 'video') {
-        <div class="self" [class.talking]="speaker() === 'candidate'">
-          @if (stream()) {
-            <video #selfView autoplay playsinline [muted]="true"></video>
-          } @else {
-            <nz-icon nzType="user" />
-          }
-          <small>{{ draft().name }}</small>
-        </div>
-      } @else {
-        <p class="dialled"><nz-icon nzType="phone" /> {{ draft().phone }}</p>
-      }
+      <div class="self" [class.talking]="call.speaker() === 'candidate'">
+        @if (stream()) {
+          <video #selfView autoplay playsinline [muted]="true"></video>
+        } @else {
+          <nz-icon nzType="user" />
+        }
+        <small>{{ draft().name }}</small>
+      </div>
       <div class="controls">
         <button nz-button nzSize="large" (click)="toggleVoice()"><nz-icon nzType="sound" />{{ voiceOn() ? 'Turn AI voice off' : 'Turn AI voice on' }}</button>
-        <button nz-button nzType="primary" nzDanger nzSize="large" (click)="finish()">End interview</button>
+        <button nz-button nzType="primary" nzDanger nzSize="large" [disabled]="ending()"
+          nz-popconfirm nzPopconfirmTitle="End the interview now? Questions you have not answered score 0." nzOkText="End it" nzCancelText="Keep going" (nzOnConfirm)="finish()">
+          @if (ending()) {
+            <app-dot-loader />
+          } @else {
+            End interview
+          }
+        </button>
       </div>
     </section>
 
     <section class="panel transcript">
       <div class="panel-head">
         <h2>Transcript</h2>
-        @if (questionNumber()) {
-          <span class="muted small">Question {{ questionNumber() }} of {{ script().questions.length }}</span>
+        @if (call.questionNumber()) {
+          <span class="muted small">Question {{ call.questionNumber() }} of {{ script().questions.length }}</span>
         }
       </div>
       <div class="lines">
-        @for (line of lines(); track $index) {
+        @for (line of call.lines(); track $index) {
           <div [class.mine]="line.speaker === 'candidate'">
             <small>{{ line.speaker === 'ai' ? 'AI interviewer' : 'You' }}</small>
             <p>{{ line.text }}</p>

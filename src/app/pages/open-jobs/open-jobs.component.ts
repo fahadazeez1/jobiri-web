@@ -10,7 +10,6 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { debounceTime } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
 import { Job } from '../../core/models/job.model';
-import { CandidateService } from '../../core/services/candidate.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
 import { MasterLookupService } from '../../core/services/master-lookup.service';
@@ -39,7 +38,6 @@ const NO_PICKS: Record<FilterKey, string[]> = { department: [], workMode: [], em
 })
 export class OpenJobs {
   private readonly jobService = inject(JobService);
-  private readonly candidateService = inject(CandidateService);
   private readonly savedJobService = inject(SavedJobService);
   private readonly helper = inject(HelperService);
   private readonly lookup = inject(MasterLookupService);
@@ -99,7 +97,7 @@ export class OpenJobs {
         `${job.title} ${job.department} ${job.location} ${job.workMode} ${job.employmentType} ${job.skills.join(' ')}`.toLowerCase().includes(term),
       )
       .map((job) => {
-        const applicants = this.candidateService.forJob(job.id).length;
+        const applicants = this.jobService.applicantCount(job.id);
         return {
           job,
           applicants,

@@ -7,15 +7,17 @@ import { ScriptLine } from '../models/script-line.model';
 
 @Injectable({ providedIn: 'root' })
 export class InterviewScriptService {
-  /** Always spoken after the greeting, so candidates know they are talking to an AI and are recorded. */
-  readonly notice = 'Before we start: I am an AI interviewer, and this interview is recorded for the hiring team.';
+  /** Always spoken after the greeting. jobiri-agent has the same sentences. */
+  notice(recorded: boolean): string {
+    return `Before we start: I am an AI interviewer. ${recorded ? 'This interview is recorded. ' : ''}I write down and score your answers for the hiring team.`;
+  }
 
   /** Every line the AI says, in order. The preview and the live interview both use this. */
-  buildLines(script: InterviewScript, candidateName: string, jobTitle: string): ScriptLine[] {
+  buildLines(script: InterviewScript, candidateName: string, jobTitle: string, recorded: boolean): ScriptLine[] {
     const fill = (text: string): string => this.fillNames(text, candidateName, jobTitle);
     return [
       { kind: 'greeting', text: fill(script.greeting), answerSeconds: null },
-      { kind: 'notice', text: this.notice, answerSeconds: null },
+      { kind: 'notice', text: this.notice(recorded), answerSeconds: null },
       ...script.questions.flatMap((question) => this.questionLines(question, fill)),
       { kind: 'closing', text: fill(script.closing), answerSeconds: null },
     ];

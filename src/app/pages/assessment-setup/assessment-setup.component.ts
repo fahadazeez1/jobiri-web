@@ -6,16 +6,17 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { SUGGESTED_TEST_QUESTIONS } from '../../core/data/mock-assessments';
 import { AssessmentQuestion } from '../../core/models/assessment-question.model';
 import { AssessmentSetup } from '../../core/models/assessment-setup.model';
 import { JobService } from '../../core/services/job.service';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
+import { WriteQuestions } from '../../shared/write-questions/write-questions.component';
 
 @Component({
   selector: 'app-assessment-setup',
-  imports: [FormsModule, RouterLink, NzButtonModule, NzIconModule, NzInputModule, NzInputNumberModule, DotLoader],
+  imports: [FormsModule, RouterLink, NzButtonModule, NzIconModule, NzInputModule, NzInputNumberModule, DotLoader, WriteQuestions],
   templateUrl: './assessment-setup.component.html',
   styleUrl: './assessment-setup.component.scss',
 })
@@ -34,7 +35,6 @@ export class AssessmentSetupPage {
   protected readonly passMark = computed(() => this.jobService.passMark(this.jobId(), 'assessment'));
   protected readonly setup = linkedSignal<AssessmentSetup>(() => this.jobService.getAssessmentSetup(this.jobId()));
   protected readonly openId = signal<string | null>(null);
-  protected readonly suggesting = signal(false);
   protected readonly saving = signal(false);
 
   protected readonly rows = computed(() =>
@@ -46,10 +46,6 @@ export class AssessmentSetupPage {
   );
   protected readonly totalMarks = computed(() => this.setup().questions.reduce((sum, question) => sum + question.marks, 0));
   protected readonly unfinished = computed(() => this.rows().filter((row) => row.problem).length);
-  protected readonly hasSuggestions = computed(() => {
-    const used = new Set(this.setup().questions.map((question) => question.id));
-    return SUGGESTED_TEST_QUESTIONS.some((question) => !used.has(question.id));
-  });
 
   protected setMinutes(minutes: number | null): void {
     this.setup.update((setup) => ({ ...setup, minutes: minutes ?? ConstantExtension.ASSESSMENT_MINUTES }));
@@ -94,17 +90,6 @@ export class AssessmentSetupPage {
     }));
   }
 
-  protected suggest(): void {
-    this.suggesting.set(true);
-    setTimeout(() => {
-      const used = new Set(this.setup().questions.map((question) => question.id));
-      const added = SUGGESTED_TEST_QUESTIONS.filter((question) => !used.has(question.id));
-      this.setQuestions([...this.setup().questions, ...added]);
-      this.suggesting.set(false);
-      this.message.info('Check each question and its correct answer before you save');
-    }, ConstantExtension.MOCK_DELAY_MS);
-  }
-
   protected save(): void {
     const setup = this.setup();
     if (!setup.questions.length) {
@@ -119,7 +104,7 @@ export class AssessmentSetupPage {
       return;
     }
     this.saving.set(true);
-    this.jobService.saveAssessmentSetup(setup).subscribe(() => {
+    this.jobService.saveAssessmentSetup(setup).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Test questions saved');
       void this.router.navigate(['/admin/jobs', setup.jobId, 'flow']);
     });
@@ -137,7 +122,7 @@ export class AssessmentSetupPage {
     this.setQuestions(this.setup().questions.map((question) => (question.id === id ? update(question) : question)));
   }
 
-  private setQuestions(questions: AssessmentQuestion[]): void {
+  protected setQuestions(questions: AssessmentQuestion[]): void {
     this.setup.update((setup) => ({ ...setup, questions }));
   }
 }

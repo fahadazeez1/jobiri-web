@@ -1,11 +1,9 @@
-import { Injectable, computed, inject } from '@angular/core';
-import { Observable, delay, of, tap } from 'rxjs';
-import { ConstantExtension } from '../constants/constant-extension';
-import { MEETINGS } from '../data/mock-activity';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 import { MeetingStatus, ScheduledInterview } from '../models/scheduled-interview.model';
 import { Candidate } from '../models/candidate.model';
 import { CandidateService } from './candidate.service';
-import { DemoStoreService } from './demo-store.service';
 import { JobService } from './job.service';
 
 export interface MeetingView extends ScheduledInterview {
@@ -13,10 +11,11 @@ export interface MeetingView extends ScheduledInterview {
   jobTitle: string;
 }
 
-/** Interviews with people from the team. Replace each method body with an HttpClient call later. */
+/** Interviews with people from the team. */
 @Injectable({ providedIn: 'root' })
 export class MeetingService {
-  private readonly state = inject(DemoStoreService).savedSignal<ScheduledInterview[]>('meetings', MEETINGS);
+  private readonly http = inject(HttpClient);
+  private readonly state = signal<ScheduledInterview[]>([]);
   private readonly candidateService = inject(CandidateService);
   private readonly jobService = inject(JobService);
   readonly meetings = this.state.asReadonly();
@@ -33,6 +32,10 @@ export class MeetingService {
       .sort((first, second) => `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`));
   });
 
+  load(): Observable<ScheduledInterview[]> {
+    return this.http.get<ScheduledInterview[]>('/api/meetings').pipe(tap((meetings) => this.state.set(meetings)));
+  }
+
   onDate(date: string): ScheduledInterview[] {
     return this.state()
       .filter((meeting) => meeting.date === date && meeting.status !== 'cancelled')
@@ -45,14 +48,14 @@ export class MeetingService {
   }
 
   schedule(details: Omit<ScheduledInterview, 'id' | 'status'>): Observable<ScheduledInterview> {
-    const meeting: ScheduledInterview = { ...details, id: `m${Date.now()}`, status: 'upcoming' };
-    return of(meeting).pipe(
-      delay(ConstantExtension.MOCK_DELAY_MS),
-      tap(() => this.state.update((meetings) => [...meetings, meeting])),
-    );
+    return this.http
+      .post<ScheduledInterview>('/api/meetings', details)
+      .pipe(tap((meeting) => this.state.update((meetings) => [...meetings, meeting])));
   }
 
-  setStatus(meetingId: string, status: MeetingStatus): void {
-    this.state.update((meetings) => meetings.map((meeting) => (meeting.id === meetingId ? { ...meeting, status } : meeting)));
+  setStatus(meetingId: string, status: MeetingStatus): Observable<ScheduledInterview> {
+    return this.http
+      .put<ScheduledInterview>(`/api/meetings/${meetingId}/status`, { status })
+      .pipe(tap((saved) => this.state.update((meetings) => meetings.map((meeting) => (meeting.id === saved.id ? saved : meeting)))));
   }
 }

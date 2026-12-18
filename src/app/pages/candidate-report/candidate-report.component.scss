@@ -30,7 +30,6 @@
 .track .pass { background: var(--pass); }
 .track .review { background: var(--accent); }
 .track .reject { background: var(--reject); }
-.track .played { background: var(--brand); }
 
 .screen {
   display: grid;
@@ -49,7 +48,6 @@
   small { color: #d1d5db; font-size: 13px; }
 }
 
-.player { display: flex; align-items: center; gap: 12px; margin: 12px 0 20px; }
 .flags { display: grid; gap: 10px; margin-top: 8px; padding: 0; list-style: none; }
 .flags li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
 .flags strong { color: var(--reject); font-weight: 600; }
@@ -62,8 +60,7 @@
 .answers li { padding: 18px 14px; border-bottom: 1px solid var(--line); }
 .answers li:last-child { border-bottom: 0; }
 .answers .now { border-radius: 2px; background: var(--brand-soft); }
-blockquote { max-width: 75ch; margin: 8px 0; color: var(--ink); }
-.answers button { margin-top: 6px; padding-left: 0; }
+blockquote { max-width: 75ch; white-space: pre-line; margin: 8px 0; color: var(--ink); }
 
 .test { margin-top: 12px; padding: 0; list-style: none; }
 .test li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -101,3 +98,10 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .last { margin-left: 0; }
 }
 .sent { max-height: 320px; overflow: auto; white-space: pre-wrap; }
+.split h3 { margin-top: 14px; }
+.not-run { margin: 0; color: var(--review); }
+
+.moments { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; padding: 0; list-style: none; }
+.flags .moments li { display: block; }
+.moments button { padding: 2px 0; border: 0; background: none; color: var(--brand); font-weight: 600; cursor: pointer; }
+.moments q { margin-left: 6px; font-size: 13px; }

@@ -1,18 +1,22 @@
-import { Injectable, inject } from '@angular/core';
-import { ACTIVITIES } from '../data/mock-activity';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 import { Activity } from '../models/activity.model';
-import { DemoStoreService } from './demo-store.service';
-
-const MAX_ITEMS = 40;
 
 /** Recent events, newest first. Shown on the dashboard and under the bell. */
 @Injectable({ providedIn: 'root' })
 export class ActivityService {
-  private readonly state = inject(DemoStoreService).savedSignal<Activity[]>('activity', ACTIVITIES);
+  private readonly http = inject(HttpClient);
+  private readonly state = signal<Activity[]>([]);
   readonly activities = this.state.asReadonly();
 
+  load(): Observable<Activity[]> {
+    return this.http.get<Activity[]>('/api/activities').pipe(tap((activities) => this.state.set(activities)));
+  }
+
   log(icon: string, tone: Activity['tone'], text: string, candidateId: string | null): void {
-    const item: Activity = { id: `a${Date.now()}`, icon, tone, text, at: new Date().toISOString(), candidateId };
-    this.state.update((items) => [item, ...items].slice(0, MAX_ITEMS));
+    this.http
+      .post<Activity>('/api/activities', { icon, tone, text, candidateId })
+      .subscribe((activity) => this.state.update((items) => [activity, ...items]));
   }
 }

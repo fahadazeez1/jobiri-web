@@ -4,8 +4,8 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
-import { MESSAGE_TEMPLATES } from '../../core/data/mock-data';
 import { Candidate } from '../../core/models/candidate.model';
+import { ContentService } from '../../core/services/content.service';
 import { HelperService } from '../../core/services/helper.service';
 import { MessageService } from '../../core/services/message.service';
 
@@ -36,6 +36,7 @@ import { MessageService } from '../../core/services/message.service';
   `,
 })
 export class MessageDialog {
+  private readonly contentService = inject(ContentService);
   private readonly messageService = inject(MessageService);
   private readonly toast = inject(NzMessageService);
   protected readonly helper = inject(HelperService);
@@ -43,7 +44,7 @@ export class MessageDialog {
   readonly people = model.required<Candidate[]>();
   readonly sent = output<void>();
 
-  protected readonly templates = MESSAGE_TEMPLATES;
+  protected readonly templates = this.contentService.content().messageTemplates;
   protected readonly text = signal('');
   protected readonly title = computed(() => {
     const people = this.people();
@@ -52,10 +53,11 @@ export class MessageDialog {
 
   protected send(): void {
     const people = this.people();
-    this.messageService.send(people.map((person) => person.id), this.text());
-    this.toast.success(people.length === 1 ? `Message sent to ${people[0].name}` : `Message sent to ${people.length} people`);
-    this.text.set('');
-    this.people.set([]);
-    this.sent.emit();
+    this.messageService.send(people.map((person) => person.id), this.text()).subscribe(() => {
+      this.toast.success(people.length === 1 ? `Message sent to ${people[0].name}` : `Message sent to ${people.length} people`);
+      this.text.set('');
+      this.people.set([]);
+      this.sent.emit();
+    });
   }
 }

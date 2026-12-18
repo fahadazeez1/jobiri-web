@@ -1,6 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { CandidateService } from '../../core/services/candidate.service';
+import { LANDING_STAGES } from '../../core/data/landing-sample';
 import { Brand } from '../brand/brand.component';
 import { FlowRibbon } from '../flow-ribbon/flow-ribbon.component';
 
@@ -27,5 +27,5 @@ import { FlowRibbon } from '../flow-ribbon/flow-ribbon.component';
 })
 export class AuthAside {
   protected readonly organisation = ConstantExtension.ORGANISATION;
-  protected readonly stages = inject(CandidateService).stageCounts(ConstantExtension.DEFAULT_JOB_ID);
+  protected readonly stages = LANDING_STAGES;
 }

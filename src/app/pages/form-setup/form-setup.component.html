@@ -60,10 +60,14 @@
       } @empty {
         <li class="panel">
           <h2>No questions yet</h2>
-          <p class="muted">Pick a type below, or start from a suggestion.</p>
+          <p class="muted">Let the AI write them, pick a type below, or start from a suggestion.</p>
         </li>
       }
     </ol>
+
+    <div class="actions ai">
+      <app-write-questions [jobId]="jobId()" type="form" [questions]="setup().questions" (written)="setQuestions($event)" />
+    </div>
 
     <section class="panel add">
       <h2>Add a question</h2>

@@ -1,12 +1,19 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, Routes, UrlTree } from '@angular/router';
+import { Observable } from 'rxjs';
 import { ApplyPage } from './core/models/apply-page.model';
 import { ApplicationFlowService } from './core/services/application-flow.service';
 import { ApplicationService } from './core/services/application.service';
+import { PageDataService } from './core/services/page-data.service';
 
-const openApplication = (route: ActivatedRouteSnapshot): boolean => {
-  inject(ApplicationService).openJob(route.paramMap.get('jobId') ?? '');
-  return true;
+/** Pages read their data from memory, so it has to arrive before they open. A failure shows its own message. */
+const openAdmin = (): Observable<boolean> => inject(PageDataService).loadAdmin();
+const openJobBoard = (): Observable<boolean> => inject(PageDataService).loadJobBoard();
+
+const openApplication = (route: ActivatedRouteSnapshot): Observable<boolean> => {
+  const jobId = route.paramMap.get('jobId') ?? '';
+  inject(ApplicationService).openJob(jobId);
+  return inject(PageDataService).loadApplication(jobId);
 };
 
 /** Sends people to the step they are allowed to take. Someone below a pass mark always lands on their status page. */
@@ -30,7 +37,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/register/register.component').then((m) => m.Register),
   },
   {
-    path: 'admin',
+    path: 'admin', canActivate: [openAdmin],
     loadComponent: () => import('./layout/admin-layout/admin-layout.component').then((m) => m.AdminLayout),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -105,7 +112,7 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'jobs', title: 'Open jobs · Jobiri',
+    path: 'jobs', title: 'Open jobs · Jobiri', canActivate: [openJobBoard],
     loadComponent: () => import('./pages/open-jobs/open-jobs.component').then((m) => m.OpenJobs),
   },
   {

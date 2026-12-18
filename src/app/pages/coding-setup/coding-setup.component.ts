@@ -7,27 +7,30 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
-import { CODING_LIBRARY } from '../../core/data/mock-coding';
 import { CodingQuestion } from '../../core/models/coding-question.model';
 import { CodingRun } from '../../core/models/coding-run.model';
 import { CodingSetup } from '../../core/models/coding-setup.model';
 import { CodingTestCase } from '../../core/models/coding-test-case.model';
 import { CodeRunnerService } from '../../core/services/code-runner.service';
+import { ContentService } from '../../core/services/content.service';
 import { JobService } from '../../core/services/job.service';
 import { CodeEditor } from '../../shared/code-editor/code-editor.component';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { TestResults } from '../../shared/test-results/test-results.component';
+import { WriteQuestions } from '../../shared/write-questions/write-questions.component';
 
 @Component({
   selector: 'app-coding-setup',
   imports: [
-    FormsModule, RouterLink, NzButtonModule, NzCheckboxModule, NzIconModule, NzInputModule, NzInputNumberModule, CodeEditor, DotLoader, TestResults,
+    FormsModule, RouterLink, NzButtonModule, NzCheckboxModule, NzIconModule, NzInputModule, NzInputNumberModule, CodeEditor, DotLoader, TestResults, WriteQuestions,
   ],
   templateUrl: './coding-setup.component.html',
   styleUrl: './coding-setup.component.scss',
 })
 export class CodingSetupPage {
+  private readonly contentService = inject(ContentService);
   private readonly jobService = inject(JobService);
   private readonly codeRunner = inject(CodeRunnerService);
   private readonly message = inject(NzMessageService);
@@ -54,7 +57,7 @@ export class CodingSetupPage {
   protected readonly totalMarks = computed(() => this.setup().questions.reduce((sum, question) => sum + question.marks, 0));
   protected readonly library = computed(() => {
     const used = new Set(this.setup().questions.map((question) => question.id));
-    return CODING_LIBRARY.filter((question) => !used.has(question.id));
+    return this.contentService.content().codingLibrary.filter((question) => !used.has(question.id));
   });
 
   protected setMinutes(minutes: number | null): void {
@@ -80,6 +83,18 @@ export class CodingSetupPage {
   protected addQuestion(question: CodingQuestion): void {
     this.setQuestions([...this.setup().questions, question]);
     this.openId.set(question.id);
+  }
+
+  /** The AI can be wrong about its own answers, so a question that fails its tests is left out. */
+  protected async useQuestions(written: CodingQuestion[]): Promise<void> {
+    const ready = written.filter((question) => !this.jobService.codingProblem(question));
+    const runs = await Promise.all(ready.map((question) => this.runExpected(question)));
+    const working = ready.filter((_, index) => runs[index].passed === runs[index].total);
+    if (!working.length) {
+      this.message.warning('The AI answers did not pass their own tests. Please try again');
+      return;
+    }
+    this.setQuestions(working);
   }
 
   protected remove(id: string): void {
@@ -136,7 +151,7 @@ export class CodingSetupPage {
       this.message.warning(`Question ${failing + 1}: your expected answer does not pass every test`);
       return;
     }
-    this.jobService.saveCodingSetup(this.setup()).subscribe(() => {
+    this.jobService.saveCodingSetup(this.setup()).pipe(finalize(() => this.saving.set(false))).subscribe(() => {
       this.message.success('Coding test saved');
       void this.router.navigate(['/admin/jobs', this.jobId(), 'flow']);
     });

@@ -57,6 +57,11 @@
                 "glob": "**/*",
                 "input": "./node_modules/@ant-design/icons-angular/src/inline-svg/",
                 "output": "/assets/"
+              },
+              {
+                "glob": "face_detection{.js,_short*,_solution*}",
+                "input": "./node_modules/@mediapipe/face_detection/",
+                "output": "/face/"
               }
             ],
             "styles": [
@@ -90,6 +95,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          },
           "configurations": {
             "production": {
               "buildTarget": "jobiri-web:build:production"

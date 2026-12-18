@@ -1,0 +1,8 @@
+<button nz-button nzType="primary" nzSize="large" type="button" [disabled]="writing()" nz-popconfirm nzPopconfirmTitle="Replace every question here with a new set?"
+  nzOkText="Replace" [nzCondition]="!questions().length" (nzOnConfirm)="write()">
+  @if (writing()) {
+    <app-dot-loader />
+  } @else {
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" /><path d="M19 2l.9 2.6 2.6.9-2.6.9L19 9l-.9-2.6-2.6-.9 2.6-.9z" /></svg>{{ label() }}
+  }
+</button>

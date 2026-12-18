@@ -1,30 +1,54 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { sampleAnswer } from '../../core/data/mock-candidates';
-import { InterviewMode } from '../../core/models/interview-result.model';
-import { TranscriptLine } from '../../core/models/transcript-line.model';
+import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+import { EMPTY, Subscription, firstValueFrom, retry, switchMap, takeWhile, timer } from 'rxjs';
+import { InterviewStatus } from '../../core/models/interview-access.model';
+import { InterviewEvent } from '../../core/models/interview-event.model';
+import { errorText } from '../../core/services/api-error.interceptor';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
 import { CandidateService } from '../../core/services/candidate.service';
+import { FaceCheckService, SECONDS_TO_NOTICE } from '../../core/services/face-check.service';
 import { HelperService } from '../../core/services/helper.service';
-import { InterviewScriptService } from '../../core/services/interview-script.service';
+import { InterviewRecorderService } from '../../core/services/interview-recorder.service';
+import { InterviewCallService, Speaker } from '../../core/services/interview-call.service';
 import { JobService } from '../../core/services/job.service';
-import { VoiceService } from '../../core/services/voice.service';
+import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 
-type Phase = 'setup' | 'live' | 'done';
-type Speaker = 'ai' | 'candidate' | 'none';
+type Phase = 'setup' | 'live' | 'scoring' | 'problem';
 
-const WORD_DELAY_MS = 110;
-const PAUSE_MS = 900;
+const JOIN_LIMIT_MS = 30_000;
+const CHECK_EVERY_MS = 2000;
+const SCORING_LIMIT_SECONDS = 150;
+const STATUS_LABELS: Record<Speaker, string> = { ai: 'AI is speaking', candidate: 'Listening to you', none: 'One moment' };
+const FINAL: ReadonlySet<InterviewStatus> = new Set(['completed', 'interrupted', 'failed']);
+
+/** The cheating checks HR can turn on, in the candidate's words. */
+const CHECK_TEXTS: Record<string, string> = {
+  'tab-switch': 'leaving this window',
+  'multiple-faces': 'no face or more than one face on camera',
+  'second-voice': 'a second voice',
+};
+
+const NO_INTERVIEWER = 'The AI interviewer did not join. Check that the interview agent is running, then try again.';
+const NO_MICROPHONE = 'We could not use your microphone. Allow it in your browser, then try again.';
+const NO_CONNECTION = 'We could not connect to the interview. Check your internet connection, then try again.';
+const NOT_SCORED = 'Your interview stopped before it could be scored. You can start it again.';
+const SLOW_SCORING = 'Scoring is taking longer than usual. Refresh this page in a few minutes to see where you are.';
 
 @Component({
   selector: 'app-interview-room',
-  imports: [RouterLink, NzButtonModule, NzIconModule],
+  imports: [RouterLink, NzButtonModule, NzIconModule, NzPopconfirmModule, DotLoader],
   templateUrl: './interview-room.component.html',
   styleUrl: './interview-room.component.scss',
-  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
+  providers: [InterviewCallService],
+  host: {
+    '(document:visibilitychange)': 'onVisibilityChange()',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
 export class InterviewRoom {
   private readonly router = inject(Router);
@@ -32,9 +56,11 @@ export class InterviewRoom {
   private readonly candidateService = inject(CandidateService);
   private readonly applicationService = inject(ApplicationService);
   private readonly helper = inject(HelperService);
-  private readonly scriptService = inject(InterviewScriptService);
-  private readonly voice = inject(VoiceService);
   private readonly flow = inject(ApplicationFlowService);
+  private readonly recorder = inject(InterviewRecorderService);
+  private readonly faceCheck = inject(FaceCheckService);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly call = inject(InterviewCallService);
 
   readonly jobId = input.required<string>();
 
@@ -42,33 +68,31 @@ export class InterviewRoom {
   private readonly transcriptEnd = viewChild<ElementRef<HTMLElement>>('transcriptEnd');
 
   protected readonly draft = this.applicationService.draft;
-  protected readonly setup = computed(() => this.jobService.getInterviewSetup(this.jobId()));
+  private readonly setup = computed(() => this.jobService.getInterviewSetup(this.jobId()));
+  /** Only the video script is used until phone calls are connected. */
+  protected readonly script = computed(() => this.setup().scripts.video);
+  private readonly checks = computed(() => new Set(this.setup().integrityChecks));
+  protected readonly checkText = computed(() => Object.keys(CHECK_TEXTS).filter((check) => this.checks().has(check)).map((check) => CHECK_TEXTS[check]).join(', '));
+  protected readonly recorded = computed(() => this.jobService.recordsVideo(this.jobId()));
   protected readonly phase = signal<Phase>('setup');
-  protected readonly mode = signal<InterviewMode>('video');
-  protected readonly script = computed(() => this.setup().scripts[this.mode()]);
-  protected readonly answerLimit = signal<number | null>(null);
-  protected readonly stream = signal<MediaStream | null>(null);
+  protected readonly joining = signal(false);
+  protected readonly ending = signal(false);
+  protected readonly preview = signal<MediaStream | null>(null);
+  protected readonly stream = computed(() => this.call.selfVideo() ?? this.preview());
   protected readonly deviceError = signal('');
+  protected readonly problem = signal('');
   protected readonly voiceOn = signal(true);
-  protected readonly speaker = signal<Speaker>('none');
-  protected readonly lines = signal<TranscriptLine[]>([]);
-  protected readonly questionNumber = signal(0);
-  protected readonly seconds = signal(0);
+  private readonly seconds = signal(0);
   protected readonly elapsed = computed(() => this.helper.formatTime(this.seconds()));
-  protected readonly status = computed(() => {
-    const labels: Record<Speaker, string> = { ai: 'AI is speaking', candidate: 'Listening to you', none: 'One moment' };
-    return labels[this.speaker()];
-  });
+  protected readonly status = computed(() =>
+    this.call.interviewerJoined() ? STATUS_LABELS[this.call.speaker()] : 'The interviewer is joining',
+  );
 
-  private stopped = false;
+  private interviewId = '';
+  private joinTimer: Subscription | null = null;
+  private left = false;
 
   constructor() {
-    effect(() => {
-      const modes = this.setup().modes;
-      if (!modes.includes(untracked(this.mode))) {
-        this.mode.set(modes[0]);
-      }
-    });
     effect(() => {
       const video = this.selfView()?.nativeElement;
       if (video) {
@@ -76,117 +100,189 @@ export class InterviewRoom {
       }
     });
     effect(() => {
-      this.lines();
+      this.call.lines();
       this.transcriptEnd()?.nativeElement.scrollIntoView({ block: 'nearest' });
     });
-    const timer = setInterval(() => {
-      if (this.phase() === 'live') {
+    const clock = setInterval(() => {
+      if (this.phase() === 'live' && this.call.interviewerJoined()) {
         this.seconds.update((seconds) => seconds + 1);
       }
     }, 1000);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
-      this.stop();
+    effect(() => {
+      if (this.draft().candidateId && this.checks().has('multiple-faces')) {
+        this.faceCheck.prepare().catch((error: unknown) => console.warn('The camera check did not load', error));
+      }
+    });
+    const recording = new Set<MediaStreamTrack>();
+    effect(() => {
+      const voices = this.call.voices();
+      if (this.phase() !== 'live') {
+        recording.clear();
+        return;
+      }
+      voices.filter((voice) => !recording.has(voice)).forEach((voice) => {
+        recording.add(voice);
+        this.recorder.addVoice(voice);
+      });
+    });
+    const watching = computed(() => this.phase() === 'live' && this.call.interviewerJoined() && this.checks().has('multiple-faces'));
+    toObservable(watching)
+      .pipe(switchMap((on) => (on ? this.faceCheck.watch(() => this.selfView()?.nativeElement) : EMPTY)), takeUntilDestroyed())
+      .subscribe({ next: (event) => this.report(event), error: (error: unknown) => console.warn('The camera check stopped', error) });
+    this.call.ended$.pipe(takeUntilDestroyed()).subscribe(() => this.waitForScore());
+    this.destroyRef.onDestroy(() => {
+      this.left = true;
+      clearInterval(clock);
+      this.stopPreview();
+      this.recorder.stop();
+      this.call.leave();
     });
   }
 
-  protected async turnOnCamera(): Promise<void> {
+  protected async testDevices(): Promise<void> {
     this.deviceError.set('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      if (this.stopped) {
+      if (this.left) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      this.stream.set(stream);
+      this.preview.set(stream);
     } catch {
-      this.deviceError.set('We could not use your camera and microphone. Allow them in your browser, or continue without them in this prototype.');
+      this.deviceError.set('We could not use your camera and microphone. Allow them in your browser. The interview needs a microphone.');
     }
   }
 
-  /** Says each line of HR's script in order, and waits for an answer after every question. */
-  protected async start(): Promise<void> {
-    this.phase.set('live');
-    const jobTitle = this.jobService.findJob(this.jobId())?.title ?? '';
-    for (const line of this.scriptService.buildLines(this.script(), this.draft().name, jobTitle)) {
-      if (this.stopped) {
-        return;
-      }
-      if (line.kind === 'question') {
-        this.questionNumber.update((number) => number + 1);
-      }
-      this.answerLimit.set(line.answerSeconds);
-      await this.say(line.text);
-      if (line.answerSeconds) {
-        await this.answer(sampleAnswer(line.text));
-      }
-    }
-    this.finish();
-  }
-
-  protected finish(): void {
-    if (this.phase() !== 'live') {
+  protected async join(): Promise<void> {
+    this.joining.set(true);
+    this.problem.set('');
+    this.seconds.set(0);
+    this.call.reset();
+    this.stopPreview();
+    // Checked first, because starting uses up one of the candidate's tries.
+    if (!(await this.hasMicrophone())) {
+      this.stopWith(NO_MICROPHONE);
+      this.joining.set(false);
       return;
     }
-    this.stop();
-    this.phase.set('done');
-    const candidateId = this.draft().candidateId;
-    if (candidateId) {
-      this.candidateService.finishInterview(candidateId, this.mode(), this.seconds(), this.draft().tabSwitches);
+    try {
+      const access = await firstValueFrom(this.call.start(this.draft().candidateId ?? ''));
+      this.interviewId = access.interviewId;
+      await this.connect(access);
+    } catch (error) {
+      this.stopWith(errorText(error));
     }
-    this.applicationService.update({ tabSwitches: 0 });
-    void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]);
+    this.joining.set(false);
+  }
+
+  protected async finish(): Promise<void> {
+    this.ending.set(true);
+    this.recorder.stop();
+    await this.call.finish();
+    this.ending.set(false);
+    this.waitForScore();
   }
 
   protected toggleVoice(): void {
     this.voiceOn.update((on) => !on);
-    if (!this.voiceOn()) {
-      this.voice.stop();
-    }
+    this.call.setVoice(this.voiceOn());
   }
 
   protected onVisibilityChange(): void {
     if (document.hidden && this.phase() === 'live') {
-      this.applicationService.update({ tabSwitches: this.draft().tabSwitches + 1 });
+      this.report('left-window');
     }
   }
 
-  private async say(text: string): Promise<void> {
-    if (this.stopped) {
+  /** Closing the tab stops the interview, so the browser asks first. */
+  protected onBeforeUnload(event: Event): void {
+    if (this.phase() === 'live') {
+      event.preventDefault();
+    }
+  }
+
+  private report(event: InterviewEvent): void {
+    const at = Math.max(0, this.seconds() - (SECONDS_TO_NOTICE[event] ?? 0));
+    this.call.reportEvent(this.interviewId, event, at).subscribe({ error: () => undefined });
+  }
+
+  private async hasMicrophone(): Promise<boolean> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async connect(access: Parameters<InterviewCallService['join']>[0]): Promise<void> {
+    try {
+      await this.call.join(access, this.checks().has('second-voice'));
+    } catch {
+      this.stopWith(NO_CONNECTION);
       return;
     }
-    this.speaker.set('ai');
-    this.lines.update((lines) => [...lines, { speaker: 'ai', text }]);
-    const readingTime = text.split(' ').length * WORD_DELAY_MS * 2;
-    if (this.voiceOn()) {
-      await this.voice.speak(text, this.script(), readingTime);
-    } else {
-      await this.voice.wait(readingTime);
-    }
-    this.speaker.set('none');
-    await this.voice.wait(PAUSE_MS);
-  }
-
-  /** Types a sample answer, as live speech-to-text would. */
-  private async answer(text: string): Promise<void> {
-    if (this.stopped) {
+    if (this.left) {
+      this.call.leave();
       return;
     }
-    this.speaker.set('candidate');
-    const words = text.split(' ');
-    this.lines.update((lines) => [...lines, { speaker: 'candidate', text: '' }]);
-    for (let count = 1; count <= words.length && !this.stopped; count++) {
-      const spoken = words.slice(0, count).join(' ');
-      this.lines.update((lines) => [...lines.slice(0, -1), { speaker: 'candidate', text: spoken }]);
-      await this.voice.wait(WORD_DELAY_MS);
+    if (this.recorded()) {
+      this.recorder.start(access.interviewId, this.call.selfVideo());
     }
-    this.speaker.set('none');
-    await this.voice.wait(PAUSE_MS);
+    this.phase.set('live');
+    this.joinTimer = timer(JOIN_LIMIT_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.call.interviewerJoined()) {
+        this.stopWith(NO_INTERVIEWER);
+      }
+    });
   }
 
-  private stop(): void {
-    this.stopped = true;
-    this.voice.stop();
-    this.stream()?.getTracks().forEach((track) => track.stop());
+  private waitForScore(): void {
+    if (this.phase() !== 'live') {
+      return;
+    }
+    this.joinTimer?.unsubscribe();
+    this.recorder.stop();
+    this.phase.set('scoring');
+    let last: InterviewStatus = 'live';
+    timer(0, CHECK_EVERY_MS)
+      .pipe(
+        switchMap(() => this.call.status(this.interviewId).pipe(retry({ count: 3, delay: CHECK_EVERY_MS }))),
+        takeWhile((status) => !FINAL.has(status), true),
+        takeUntilDestroyed(this.destroyRef),
+        takeWhile((_, index) => index * CHECK_EVERY_MS < SCORING_LIMIT_SECONDS * 1000),
+      )
+      .subscribe({
+        next: (status) => (last = status),
+        error: (error: unknown) => this.stopWith(errorText(error)),
+        complete: () => this.onScored(last),
+      });
+  }
+
+  private onScored(status: InterviewStatus): void {
+    if (this.left) {
+      return;
+    }
+    if (status !== 'completed') {
+      this.stopWith(FINAL.has(status) ? NOT_SCORED : SLOW_SCORING);
+      return;
+    }
+    this.candidateService
+      .loadOne(this.draft().candidateId)
+      .subscribe(() => void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]));
+  }
+
+  private stopWith(problem: string): void {
+    this.joinTimer?.unsubscribe();
+    this.recorder.stop();
+    this.call.leave();
+    this.problem.set(problem);
+    this.phase.set('problem');
+  }
+
+  private stopPreview(): void {
+    this.preview()?.getTracks().forEach((track) => track.stop());
+    this.preview.set(null);
   }
 }

@@ -80,7 +80,7 @@
       <div class="panel"><span>Coding</span><app-score-badge [score]="person.coding?.score ?? null" /></div>
     }
     <div class="panel"><span>Resume match</span><strong class="num">{{ person.resumeMatch ? person.resumeMatch + '%' : 'Not checked' }}</strong></div>
-    <div class="panel"><span>Cheating flags</span><strong class="num" [class.risky]="flagCount()">{{ flagCount() || 'None' }}</strong></div>
+    <div class="panel"><span>Cheating flags</span><strong class="num" [class.risky]="flagCount()">{{ flagCount() || noFlagsText() }}</strong></div>
   </div>
 
   @if (person.interview; as interview) {
@@ -102,27 +102,47 @@
       </section>
 
       <section class="panel">
-        <h2>Recording</h2>
-        <div class="screen">
-          <nz-icon [nzType]="interview.mode === 'video' ? 'video-camera' : 'phone'" />
-          <span>{{ interview.mode === 'video' ? 'Video interview' : 'Phone interview' }}</span>
-          <small>Sample player. The prototype has no real recording.</small>
-        </div>
-        <div class="player">
-          <button nz-button nzShape="circle" [attr.aria-label]="playing() ? 'Pause' : 'Play'" (click)="playing.set(!playing())">
-            <nz-icon [nzType]="playing() ? 'pause' : 'caret-right'" />
-          </button>
-          <div class="track"><span class="played" [style.width.%]="progress()"></span></div>
-          <span class="num small">{{ helper.formatTime(position()) }} / {{ helper.formatTime(interview.durationSeconds) }}</span>
-        </div>
+        <h2>About this interview</h2>
+        @if (interview.recordingId; as recordingId) {
+          <app-recording-player [recordingId]="recordingId" />
+          <p class="muted small">{{ helper.formatTime(interview.durationSeconds) }} long, with the candidate's video and both voices.</p>
+        } @else {
+          <div class="screen">
+            <nz-icon [nzType]="interview.mode === 'video' ? 'video-camera' : 'phone'" />
+            <span>{{ interview.mode === 'video' ? 'Video interview' : 'Phone interview' }}</span>
+            <small>{{ helper.formatTime(interview.durationSeconds) }} long. There is no recording, so read the answers below.</small>
+          </div>
+        }
         <h3>Cheating checks</h3>
         <ul class="flags">
-          @for (flag of interview.flags; track flag.time) {
-            <li><span class="num">{{ flag.time }}</span><div><strong>{{ flag.label }}</strong><p class="muted small">{{ flag.detail }}</p></div></li>
+          @for (flag of interview.flags; track $index) {
+            <li><span class="num">{{ flag.time }}</span><div><strong>{{ flag.label }}</strong><p class="muted small">{{ flag.detail }}</p>
+              @if (flag.moments?.length) {
+                <ul class="moments">
+                  @for (moment of flag.moments; track $index) {
+                    <li>
+                      @if (interview.recordingId) {
+                        <button type="button" class="num" [attr.aria-label]="'Play from ' + helper.formatTime(moment.at)" (click)="playFrom(moment.at)"><nz-icon nzType="play-circle" /> {{ helper.formatTime(moment.at) }}</button>
+                      } @else {
+                        <span class="num">{{ helper.formatTime(moment.at) }}</span>
+                      }
+                      @if (moment.text) {
+                        <q>{{ moment.text }}</q>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </div></li>
           } @empty {
-            <li class="clear"><nz-icon nzType="check-circle" /> Nothing unusual was detected</li>
+            @if (!interview.checksNotRun?.length) {
+              <li class="clear"><nz-icon nzType="check-circle" /> No flags were recorded</li>
+            }
           }
         </ul>
+        @if (interview.checksNotRun?.length) {
+          <p class="not-run" role="note"><nz-icon nzType="warning" /> Not checked: {{ interview.checksNotRun?.join(', ') }}. The check did not start, so no flag here does not mean all was fine.</p>
+        }
       </section>
     </div>
   }
@@ -144,7 +164,7 @@
         <nz-tab nzTitle="Interview answers">
           <ol class="answers">
             @for (item of interview.answers; track item.question) {
-              <li [class.now]="playing() && currentAnswer() === $index">
+              <li>
                 <div class="line">
                   <h3>{{ item.question }}</h3>
                   <app-score-badge [score]="item.score" />
@@ -152,7 +172,7 @@
                 <blockquote>{{ item.answer }}</blockquote>
                 <p class="small"><strong>You expected:</strong> {{ item.expected }}</p>
                 <p class="small"><strong>Why this score:</strong> {{ item.note }}</p>
-                <button nz-button nzType="link" nzSize="small" class="no-print" (click)="jumpTo(item.startsAt)"><nz-icon nzType="play-circle" />Play from {{ helper.formatTime(item.startsAt) }}</button>
+                <p class="muted small">Asked at {{ helper.formatTime(item.startsAt) }}</p>
               </li>
             }
           </ol>
@@ -258,7 +278,7 @@
 } @else {
   <section class="panel">
     <h1>Candidate not found</h1>
-    <p class="muted">The link may be wrong, or the demo data was reset.</p>
+    <p class="muted">The link may be wrong.</p>
     <a routerLink="/admin/candidates">Back to candidates</a>
   </section>
 }

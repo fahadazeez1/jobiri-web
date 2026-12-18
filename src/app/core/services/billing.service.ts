@@ -1,10 +1,9 @@
-import { Injectable } from '@angular/core';
-import { INVOICES, PLANS } from '../data/mock-data';
-import { Invoice } from '../models/invoice.model';
-import { Plan } from '../models/plan.model';
+import { Injectable, computed, inject } from '@angular/core';
+import { ContentService } from './content.service';
 
 @Injectable({ providedIn: 'root' })
 export class BillingService {
-  readonly plans: Plan[] = PLANS;
-  readonly invoices: Invoice[] = INVOICES;
+  private readonly content = inject(ContentService).content;
+  readonly plans = computed(() => this.content().plans);
+  readonly invoices = computed(() => this.content().invoices);
 }

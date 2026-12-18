@@ -23,4 +23,7 @@ export interface Job {
   skills: string[];
   steps: FlowStep[];
   shortlistSize: number;
+  /** Suggest the best people after this many AI interviews. Empty until HR answers. */
+  suggestAfter?: number | null;
+  suggestedAt?: string | null;
 }

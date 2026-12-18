@@ -80,20 +80,12 @@
   } @empty {
     <li class="panel empty">
       <h2>No questions yet</h2>
-      <p class="muted">Write your own, or start from suggestions and change them.</p>
+      <p class="muted">Let the AI write them and change what you like, or write your own.</p>
     </li>
   }
 </ol>
 
 <div class="actions">
+  <app-write-questions [jobId]="jobId()" type="assessment" [questions]="setup().questions" (written)="setQuestions($event)" />
   <button nz-button nzType="dashed" nzSize="large" (click)="add()"><nz-icon nzType="plus" />Add question</button>
-  @if (hasSuggestions()) {
-    <button nz-button nzSize="large" [disabled]="suggesting()" (click)="suggest()">
-      @if (suggesting()) {
-        <app-dot-loader />
-      } @else {
-        <nz-icon nzType="bulb" />Suggest questions
-      }
-    </button>
-  }
 </div>

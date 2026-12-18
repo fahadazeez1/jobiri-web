@@ -4,8 +4,9 @@ import { Router } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { delay, of } from 'rxjs';
+import { finalize } from 'rxjs';
 import { ConstantExtension } from '../../core/constants/constant-extension';
+import { errorText } from '../../core/services/api-error.interceptor';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
 import { CandidateService } from '../../core/services/candidate.service';
@@ -54,24 +55,30 @@ export class Verify {
       return;
     }
     this.error.set('');
-    this.wait(() => {
-      this.returning.set(!!this.candidateService.findByEmail(this.jobId(), this.form.getRawValue().email));
-      this.codeSent.set(true);
-    });
+    this.loading.set(true);
+    this.candidateService
+      .hasApplied(this.jobId(), this.form.getRawValue().email)
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe((applied) => {
+        this.returning.set(applied);
+        this.codeSent.set(true);
+      });
   }
 
   protected verify(): void {
     this.error.set('');
-    this.wait(() => {
-      if (this.code() !== this.demoOtp) {
-        this.error.set('That code is not correct. Check it and try again.');
-        return;
-      }
-      const { name, email, phone } = this.form.getRawValue();
-      const earlier = this.candidateService.findByEmail(this.jobId(), email);
-      this.applicationService.start(this.jobId(), earlier?.name ?? name, email, phone, earlier?.id ?? null);
-      void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]);
-    });
+    this.loading.set(true);
+    const { name, email, phone } = this.form.getRawValue();
+    this.candidateService
+      .verify(this.jobId(), { name, email, phone, code: this.code() })
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (earlier) => {
+          this.applicationService.start(this.jobId(), earlier?.name ?? name, email, phone, earlier?.id ?? null);
+          void this.router.navigate(['/apply', this.jobId(), this.flow.nextPage()]);
+        },
+        error: (error: unknown) => this.error.set(errorText(error)),
+      });
   }
 
   protected changeEmail(): void {
@@ -80,25 +87,9 @@ export class Verify {
     this.error.set('');
   }
 
-  /** Each person gets one attempt, so every try needs someone new. */
+  /** Each person gets one attempt, so every try needs a new email. */
   private nextSamplePerson(): { name: string; email: string } {
-    for (let attempt = 0; ; attempt++) {
-      const name = SAMPLE_NAMES[attempt % SAMPLE_NAMES.length];
-      const round = Math.floor(attempt / SAMPLE_NAMES.length);
-      const email = `${name.toLowerCase().replace(' ', '.')}${round || ''}@example.com`;
-      if (!this.candidateService.findByEmail(this.jobId(), email)) {
-        return { name, email };
-      }
-    }
-  }
-
-  private wait(next: () => void): void {
-    this.loading.set(true);
-    of(true)
-      .pipe(delay(ConstantExtension.MOCK_DELAY_MS))
-      .subscribe(() => {
-        this.loading.set(false);
-        next();
-      });
+    const name = SAMPLE_NAMES[Math.floor(Math.random() * SAMPLE_NAMES.length)];
+    return { name, email: `${name.toLowerCase().replace(' ', '.')}.${Date.now().toString(36)}@example.com` };
   }
 }

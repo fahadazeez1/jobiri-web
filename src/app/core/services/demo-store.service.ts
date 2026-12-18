@@ -4,8 +4,8 @@ import { DestroyRef, Injectable, WritableSignal, effect, inject, signal } from '
 const KEY_PREFIX = 'jobiri-demo-v1:';
 
 /**
- * Saves prototype data in this browser, so a refresh keeps it and the HR tab and candidate tab share it.
- * Remove this when the real API is ready.
+ * Keeps things that belong to one person's browser, such as saved jobs and an unfinished application.
+ * Everything else lives in the database.
  */
 @Injectable({ providedIn: 'root' })
 export class DemoStoreService {
@@ -23,16 +23,6 @@ export class DemoStoreService {
     });
     this.followOtherTabs(key, state, initial, storage);
     return state;
-  }
-
-  /** Clears everything the prototype saved, then loads the sample data again. */
-  reset(): void {
-    [localStorage, sessionStorage].forEach((storage) =>
-      Object.keys(storage)
-        .filter((key) => key.startsWith(KEY_PREFIX))
-        .forEach((key) => storage.removeItem(key)),
-    );
-    location.reload();
   }
 
   private followOtherTabs<T>(key: string, state: WritableSignal<T>, initial: T, storage: Storage): void {

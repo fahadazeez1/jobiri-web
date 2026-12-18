@@ -1,7 +1,7 @@
 <div class="page-head">
   <div>
     <h1>Post a job</h1>
-    <p>Next, you will choose the hiring steps. Nothing is public until you publish.</p>
+    <p>The AI writes the interview, test and form questions from this page. You check them next, and nothing is public until you publish.</p>
   </div>
   <button nz-button (click)="fillSample()">Fill with a sample job</button>
 </div>
@@ -64,7 +64,7 @@
     </nz-form-item>
     <nz-form-item class="wide">
       <nz-form-label nzFor="skills">Skills</nz-form-label>
-      <nz-form-control nzErrorTip="Choose at least one skill" nzExtra="Used to match resumes and suggest interview questions">
+      <nz-form-control nzErrorTip="Choose at least one skill" nzExtra="Used to match resumes and write the questions">
         <nz-select nzId="skills" nzMode="multiple" formControlName="skills" nzPlaceHolder="Choose skills" [nzOptions]="skills" [nzMaxTagCount]="maxTagCount" />
       </nz-form-control>
     </nz-form-item>
@@ -81,6 +81,9 @@
       </nz-form-control>
     </nz-form-item>
   </div>
+  @if (writing()) {
+    <p class="muted writing" role="status">Your job is saved. The AI is writing the questions, which can take up to a minute.</p>
+  }
   <div class="actions end">
     <a nz-button routerLink="/admin/jobs">Cancel</a>
     <button nz-button nzType="primary" type="submit" [disabled]="loading()">

@@ -15,6 +15,26 @@
   </div>
 </div>
 
+@if (plan(); as plan) {
+  <section class="panel plan no-print" role="status">
+    <p>{{ plan.text }}</p>
+    <div class="actions">
+      @if (plan.missing) {
+        <a nz-button nzType="primary" [routerLink]="['/admin/jobs', selectedJob(), 'flow']">Choose when</a>
+      }
+      @if (plan.canSuggest) {
+        <button nz-button [disabled]="suggesting()" (click)="suggestNow()">
+          @if (suggesting()) {
+            <app-dot-loader />
+          } @else {
+            Suggest now
+          }
+        </button>
+      }
+    </div>
+  </section>
+}
+
 @if (shortlisted().length) {
   <section class="panel compare">
     <table>

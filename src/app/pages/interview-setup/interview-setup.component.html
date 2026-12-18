@@ -45,7 +45,7 @@
       @if (setup().modes.length > 1) {
         <nz-segmented class="tabs" nzBlock nzSize="large" [nzOptions]="tabs()" [ngModel]="mode()" (ngModelChange)="selectedMode.set($event)" />
       }
-      <app-script-editor [script]="script()" (scriptChange)="changeScript($event)" [mode]="mode()" [skills]="skillOptions()" />
+      <app-script-editor [script]="script()" (scriptChange)="changeScript($event)" [recorded]="saysRecorded()" [jobId]="jobId()" [mode]="mode()" [skills]="skillOptions()" />
 
       @if (mode() === 'phone') {
         <h3 class="calling-title">Calling</h3>
@@ -112,8 +112,16 @@
   </section>
 
   <section class="panel">
+    <h2>Recording</h2>
+    <p class="muted">You can watch it in the candidate's report. Candidates are told before they start, and the AI says it too.</p>
+    <div class="checks">
+      <label nz-checkbox [nzChecked]="recorded()" (nzCheckedChange)="change({ recordVideo: $event })">Record the video and sound of each interview</label>
+    </div>
+  </section>
+
+  <section class="panel">
     <h2>Cheating checks</h2>
-    <p class="muted">Flags appear on the candidate's report. They never reject anyone on their own.</p>
+    <p class="muted">Flags appear on the candidate's report. They never reject anyone on their own. Faces are counted on the candidate's device.</p>
     <div class="checks">
       @for (check of checks; track check.value) {
         <label nz-checkbox [nzChecked]="setup().integrityChecks.includes(check.value)" (nzCheckedChange)="toggleCheck(check.value, $event)">{{ check.label }}</label>
@@ -122,4 +130,4 @@
   </section>
 </div>
 
-<app-script-preview [(visible)]="previewing" [script]="script()" [mode]="mode()" [jobTitle]="job()?.title ?? ''" />
+<app-script-preview [recorded]="saysRecorded()" [(visible)]="previewing" [script]="script()" [mode]="mode()" [jobTitle]="job()?.title ?? ''" />

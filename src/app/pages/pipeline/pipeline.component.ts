@@ -107,9 +107,8 @@ export class Pipeline {
       this.message.warning(`${person.name} has not taken the AI interview yet`);
       return;
     }
-    this.candidateService.moveStage([person.id], stage);
     const title = COLUMNS.find((column) => column.stage === stage)?.title;
-    this.message.success(`${person.name} moved to ${title}`);
+    this.candidateService.moveStage([person.id], stage).subscribe(() => this.message.success(`${person.name} moved to ${title}`));
   }
 
   protected showMore(stage: CandidateStage): void {

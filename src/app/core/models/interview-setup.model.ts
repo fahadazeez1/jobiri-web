@@ -12,4 +12,6 @@ export interface InterviewSetup {
   neverAsk: string;
   instructions: string;
   integrityChecks: string[];
+  /** Missing means on. */
+  recordVideo?: boolean;
 }
