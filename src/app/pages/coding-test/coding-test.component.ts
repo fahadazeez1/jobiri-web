@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -14,6 +15,7 @@ import { CandidateService } from '../../core/services/candidate.service';
 import { CodeRunnerService } from '../../core/services/code-runner.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
+import { WindowCheckService } from '../../core/services/window-check.service';
 import { CodeEditor } from '../../shared/code-editor/code-editor.component';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { NextStep } from '../../shared/next-step/next-step.component';
@@ -28,7 +30,6 @@ const MS_PER_MINUTE = 60_000;
   imports: [RouterLink, NzButtonModule, NzIconModule, CodeEditor, DotLoader, NextStep, PasteGuard, ScoreBadge, TestResults],
   templateUrl: './coding-test.component.html',
   styleUrl: './coding-test.component.scss',
-  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class CodingTest {
   private readonly helper = inject(HelperService);
@@ -70,6 +71,7 @@ export class CodingTest {
   constructor() {
     const timer = setInterval(() => this.tick(), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(WindowCheckService).leaves().pipe(takeUntilDestroyed()).subscribe(() => this.onLeft());
   }
 
   protected start(): void {
@@ -119,8 +121,8 @@ export class CodingTest {
     this.message.warning(`${label}. The hiring team will see this.`);
   }
 
-  protected onVisibilityChange(): void {
-    if (document.hidden && this.phase() === 'running') {
+  private onLeft(): void {
+    if (this.phase() === 'running') {
       this.applicationService.update({ tabSwitches: this.draft().tabSwitches + 1 });
     }
   }

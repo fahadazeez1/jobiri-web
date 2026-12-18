@@ -47,6 +47,7 @@
         <label><span>Try at most</span><span><nz-input-number [ngModel]="setup().calling.attempts" (ngModelChange)="changeCalling({ attempts: $event ?? 1 })" [nzMin]="1" [nzMax]="5" /> times</span></label>
         <label><span>Wait between tries</span><span><nz-input-number [ngModel]="setup().calling.retryHours" (ngModelChange)="changeCalling({ retryHours: $event ?? 1 })" [nzMin]="1" [nzMax]="48" /> hours</span></label>
       </div>
+      <p class="muted small">These hours are for calls the AI makes by itself. When you or the candidate click "Call now", it calls at any hour.</p>
       <label class="voicemail">
         <span>If voicemail answers, leave this message</span>
         <textarea nz-input rows="2" [ngModel]="setup().calling.voicemail" (ngModelChange)="changeCalling({ voicemail: $event })" placeholder="Leave empty for no message"></textarea>
@@ -108,7 +109,11 @@
       <p class="muted">You can watch it in the candidate's report. Candidates are told before they start, and the AI says it too.</p>
       <div class="checks">
         <label nz-checkbox [nzChecked]="recorded()" (nzCheckedChange)="change({ recordVideo: $event })">Record the video and sound of each interview</label>
+        <label nz-checkbox [nzChecked]="!!setup().recordScreen" (nzCheckedChange)="change({ recordScreen: $event })">Record the candidate's whole screen</label>
       </div>
+      @if (setup().recordScreen) {
+        <p class="muted small">Candidates must share their screen to start, so they need a computer. Phones cannot share a screen.</p>
+      }
     </section>
   }
 

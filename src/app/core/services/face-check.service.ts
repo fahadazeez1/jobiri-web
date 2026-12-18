@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import type { FaceDetection } from '@mediapipe/face_detection';
 import { Observable, connect, distinctUntilChanged, exhaustMap, filter, map, merge, scan, take, timer } from 'rxjs';
 import { InterviewEvent } from '../models/interview-event.model';
+import { WindowCheckService } from './window-check.service';
 
 type FaceState = 'one-face' | 'no-face' | 'many-faces';
 
@@ -34,7 +35,9 @@ const PARTS = 3;
 const PART_PIXELS = 512;
 
 /** How long something has been going on when it is reported. */
-export const SECONDS_TO_NOTICE: Partial<Record<InterviewEvent, number>> = { 'many-faces': 2, 'no-face': 6 };
+export const SECONDS_TO_NOTICE: Partial<Record<InterviewEvent, number>> = {
+  'many-faces': 2, 'no-face': 6, 'looking-away': 4, 'phone-visible': 3, 'camera-off': 3, 'left-window': 1,
+};
 
 /** Neighbouring parts overlap, so the same face can be found twice. */
 export function differentFaces(faces: FaceBox[]): FaceBox[] {
@@ -49,6 +52,7 @@ export function differentFaces(faces: FaceBox[]): FaceBox[] {
 /** Counts faces inside the browser. No picture is saved or sent anywhere. Only the event is reported. */
 @Injectable({ providedIn: 'root' })
 export class FaceCheckService {
+  private readonly windowCheck = inject(WindowCheckService);
   private detector: Promise<FaceDetection> | null = null;
   private faces: FaceBox[] = [];
   private readonly part = document.createElement('canvas');
@@ -59,10 +63,10 @@ export class FaceCheckService {
     await this.detector;
   }
 
-  /** First says that the check works. Then emits once each time the face goes missing or a second one appears. A switched-off camera counts as no face. */
+  /** First says that the check works. Then emits once each time the face goes missing or a second one appears. A switched-off camera has its own flag, so it is skipped here. */
   watch(video: () => HTMLVideoElement | undefined): Observable<InterviewEvent> {
     return timer(CHECK_EVERY_MS, CHECK_EVERY_MS).pipe(
-      filter(() => !document.hidden),
+      filter(() => !document.hidden && !!video()?.videoWidth && this.windowCheck.works(this.track(video()))),
       exhaustMap(() => this.count(video())),
       connect((counts) => merge(counts.pipe(take(1), map((): InterviewEvent => 'face-check-on')), this.events(counts))),
     );
@@ -98,6 +102,10 @@ export class FaceCheckService {
       found.push(...this.faces.map(({ x, y, size }) => ({ x: left + x * side, y: top + y * side, size: size * side })));
     }
     return differentFaces(found).length;
+  }
+
+  private track(video: HTMLVideoElement | undefined): MediaStreamTrack | undefined {
+    return video?.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks()[0] : undefined;
   }
 
   /** Null when the last checks do not agree yet. */

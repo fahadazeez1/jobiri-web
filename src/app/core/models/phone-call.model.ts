@@ -1,6 +1,6 @@
 import { InterviewStatus } from './interview-access.model';
 
-/** The latest AI phone call to a candidate. */
+/** One AI phone call to a candidate. */
 export interface PhoneCall {
   interviewId: string;
   status: InterviewStatus;
@@ -9,4 +9,10 @@ export interface PhoneCall {
   createdAt: string;
   /** Set when the AI will call again by itself. */
   retryAt: string | null;
+  /** Null when nobody picked up. */
+  talkSeconds: number | null;
+  /** The last thing the candidate said. */
+  lastWords: string | null;
+  /** Nobody was rung, because it was outside the calling hours. */
+  notCalled: boolean;
 }

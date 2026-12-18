@@ -12,6 +12,7 @@ import { CandidateService } from '../../../core/services/candidate.service';
 import { HelperService } from '../../../core/services/helper.service';
 import { JobService } from '../../../core/services/job.service';
 import { PhoneCallService } from '../../../core/services/phone-call.service';
+import { CallHistory } from '../../../shared/call-history/call-history.component';
 import { DotLoader } from '../../../shared/dot-loader/dot-loader.component';
 
 interface Screen {
@@ -24,7 +25,7 @@ interface Screen {
 /** The candidate's page when HR chose a phone interview. The AI calls as soon as it opens. */
 @Component({
   selector: 'app-phone-room',
-  imports: [NzButtonModule, NzIconModule, DotLoader],
+  imports: [NzButtonModule, NzIconModule, CallHistory, DotLoader],
   template: `
     <section class="panel">
       <span class="icon" [class.ringing]="busy()"><nz-icon nzType="phone" /></span>
@@ -44,6 +45,9 @@ interface Screen {
           }
         </button>
       }
+      @if (calls().length) {
+        <app-call-history [calls]="calls()" [forCandidate]="true" />
+      }
       <ul>
         <li>An introduction and {{ script().questions.length }} main questions, up to {{ script().durationMinutes }} minutes.</li>
         <li>Find a quiet place with good signal, and keep your phone near you.</li>
@@ -58,7 +62,8 @@ interface Screen {
     .ringing { animation: ring 1.2s infinite ease-out; }
     .warn { margin-top: 10px; color: var(--review); }
     button { margin-top: 16px; }
-    ul { margin: 26px 0 0; padding: 20px 0 0 20px; border-top: 1px solid var(--line); text-align: left; }
+    app-call-history { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+    ul { margin: 18px 0 0; padding: 20px 0 0 20px; border-top: 1px solid var(--line); text-align: left; }
     li { margin: 6px 0; }
     @keyframes ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent); } to { box-shadow: 0 0 0 18px transparent; } }
     @media (max-width: 520px) { .panel { padding: 24px 16px; } }
@@ -79,7 +84,8 @@ export class PhoneRoom implements OnInit {
   readonly candidateId = input.required<string>();
 
   protected readonly script = computed(() => this.jobService.getInterviewSetup(this.jobId()).scripts.phone);
-  private readonly call = signal<PhoneCall | null>(null);
+  protected readonly calls = signal<PhoneCall[]>([]);
+  private readonly call = computed<PhoneCall | null>(() => this.calls()[0] ?? null);
   protected readonly asking = signal(false);
   protected readonly problem = signal('');
   protected readonly busy = computed(() => this.phoneCallService.isBusy(this.call()));
@@ -90,10 +96,10 @@ export class PhoneRoom implements OnInit {
     this.phoneCallService
       .watch(this.candidateId())
       .pipe(
-        takeWhile((call) => call?.status !== 'completed', true),
+        takeWhile(([latest]) => latest?.status !== 'completed', true),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({ next: (call) => this.show(call), complete: () => this.goOn() });
+      .subscribe({ next: (calls) => this.show(calls), complete: () => this.goOn() });
   }
 
   protected callMe(again: boolean): void {
@@ -102,11 +108,11 @@ export class PhoneRoom implements OnInit {
     this.phoneCallService
       .callOnArrival(this.candidateId(), again)
       .pipe(finalize(() => this.asking.set(false)), takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (call) => this.call.set(call), error: (error: unknown) => this.problem.set(errorText(error)) });
+      .subscribe({ next: (call) => this.calls.update((calls) => this.phoneCallService.withCall(calls, call)), error: (error: unknown) => this.problem.set(errorText(error)) });
   }
 
-  private show(call: PhoneCall | null): void {
-    this.call.set(call ?? this.call());
+  private show(calls: PhoneCall[]): void {
+    this.calls.set(calls.length ? calls : this.calls());
     if (this.busy()) {
       this.problem.set('');
     }
@@ -141,12 +147,12 @@ export class PhoneRoom implements OnInit {
         return { title: 'Thank you, your interview is over', text: 'Your answers are being scored. This usually takes less than a minute.' };
       case 'failed':
         return when
-          ? { title: 'We will call you later', text: `We will call ${phone} on ${when}. You can close this page.` }
+          ? { title: 'Are you ready for your interview?', text: `We can call ${phone} now. If you do nothing, we will call on ${when}.`, button: 'Call me now' }
           : { title: 'The call did not work', text: 'This was a problem on our side.', button: 'Call me again' };
       case 'interrupted':
         return {
-          title: 'The interview did not finish',
-          text: when ? `We will call ${phone} again on ${when}. You can also ask for the call now.` : 'We could not finish the call.',
+          title: call.talkSeconds ? 'The call was cut' : 'We could not reach you',
+          text: when ? `We will call ${phone} again on ${when}. You can also ask for the call now.` : 'Your interview is not complete yet. We can call you again.',
           button: 'Call me now',
         };
     }

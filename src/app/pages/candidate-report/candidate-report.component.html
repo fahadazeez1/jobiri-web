@@ -67,9 +67,7 @@
     </section>
   }
 
-  @if (canCall()) {
-    <app-phone-interview class="no-print" [candidate]="person" />
-  }
+  <app-phone-interview class="no-print" [candidate]="person" [canCall]="canCall()" />
 
   <div class="scores">
     <div class="panel"><span>AI interview</span>
@@ -107,9 +105,9 @@
 
       <section class="panel">
         <h2>About this interview</h2>
-        @if (interview.recordingId; as recordingId) {
-          <app-recording-player [recordingId]="recordingId" />
-          <p class="muted small">{{ helper.formatTime(interview.durationSeconds) }} long, with the candidate's video and both voices.</p>
+        @if (interview.recordingId || interview.screenRecordingId) {
+          <app-recording-player [recordingId]="interview.recordingId ?? null" [screenId]="interview.screenRecordingId ?? null" />
+          <p class="muted small">{{ helper.formatTime(interview.durationSeconds) }} long. {{ interview.recordingId ? "The video has both voices." : 'The screen recording has no sound.' }}</p>
         } @else {
           <div class="screen">
             <nz-icon [nzType]="interview.mode === 'video' ? 'video-camera' : 'phone'" />
@@ -125,7 +123,7 @@
                 <ul class="moments">
                   @for (moment of flag.moments; track $index) {
                     <li>
-                      @if (interview.recordingId) {
+                      @if (interview.recordingId || interview.screenRecordingId) {
                         <button type="button" class="num" [attr.aria-label]="'Play from ' + helper.formatTime(moment.at)" (click)="playFrom(moment.at)"><nz-icon nzType="play-circle" /> {{ helper.formatTime(moment.at) }}</button>
                       } @else {
                         <span class="num">{{ helper.formatTime(moment.at) }}</span>

@@ -1,10 +1,11 @@
+import { TestBed } from '@angular/core/testing';
 import { from, toArray } from 'rxjs';
 import { InterviewEvent } from '../models/interview-event.model';
 import { FaceCheckService, differentFaces } from './face-check.service';
 
 const eventsFor = (faces: number[]): InterviewEvent[] => {
   let events: InterviewEvent[] = [];
-  new FaceCheckService().events(from(faces)).pipe(toArray()).subscribe((all) => (events = all));
+  TestBed.inject(FaceCheckService).events(from(faces)).pipe(toArray()).subscribe((all) => (events = all));
   return events;
 };
 

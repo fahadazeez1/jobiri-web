@@ -26,7 +26,7 @@ export class Landing {
   protected readonly tools = [
     { icon: 'project', title: 'A board for every job', text: 'Drag people from invited to selected. Everyone on your team sees the same picture.' },
     { icon: 'filter', title: 'Search that reads skills', text: 'Filter by skill, experience, notice period, city and salary, across every job at once.' },
-    { icon: 'calendar', title: 'Interviews in one calendar', text: 'Book a round in seconds. Jobiri shows which times your interviewers are busy.' },
+    { icon: 'calendar', title: 'Interviews in one calendar', text: 'Book a round in seconds. The calendar shows which times your interviewers are busy.' },
     { icon: 'message', title: 'Chat with candidates', text: 'Answer questions and send reminders next to their scores, with no lost email threads.' },
   ];
   protected readonly steps = [

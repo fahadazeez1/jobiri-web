@@ -63,7 +63,7 @@ export class InterviewSetupPage {
   protected readonly script = computed(() => this.setup().scripts[this.mode()]);
   protected readonly recorded = computed(() => this.setup().recordVideo !== false);
   /** Phone calls are never filmed, so their script does not mention it. */
-  protected readonly saysRecorded = computed(() => this.mode() === 'video' && this.recorded());
+  protected readonly saysRecorded = computed(() => this.mode() === 'video' && (this.recorded() || !!this.setup().recordScreen));
   protected readonly otherMode = computed<InterviewMode>(() => (this.mode() === 'video' ? 'phone' : 'video'));
 
   protected readonly newSkill = signal('');

@@ -146,6 +146,11 @@ export class JobService {
     return this.interviewMode(jobId) === 'video' && this.getInterviewSetup(jobId).recordVideo !== false;
   }
 
+  /** Off unless HR turned it on. */
+  recordsScreen(jobId: string): boolean {
+    return this.interviewMode(jobId) === 'video' && !!this.getInterviewSetup(jobId).recordScreen;
+  }
+
   saveInterviewSetup(setup: InterviewSetup): Observable<boolean> {
     return this.saveSetup('interview', setup);
   }
@@ -249,7 +254,7 @@ export class JobService {
     }
     if (step.type === 'ai-interview') {
       const mode = this.interviewMode(jobId);
-      return `Up to ${this.getInterviewSetup(jobId).scripts[mode].durationMinutes} minutes by ${mode}`;
+      return `Up to ${this.getInterviewSetup(jobId).scripts[mode].durationMinutes} minutes by ${mode}${this.recordsScreen(jobId) ? ', with screen recording' : ''}`;
     }
     return step.description;
   }

@@ -13,11 +13,11 @@ import { RouterLink } from '@angular/router';
         <path d="M0 422h397v396A397 396 0 0 1 0 422z" fill="#ffa408" />
         <path d="M474 422h396a396 396 0 0 1-396 396z" fill="#ff3736" />
       </svg>
-      Jobiri
+      Hiring Portal Demo
     </a>
   `,
   styles: `
-    a { display: inline-flex; align-items: center; gap: 9px; color: #000; font-size: 24px; font-weight: 700; line-height: 1; transition: none; }
+    a { display: inline-flex; align-items: center; gap: 9px; color: #000; font-size: 18px; font-weight: 700; line-height: 1; white-space: nowrap; transition: none; }
     svg { width: 32px; height: 30px; }
   `,
 })

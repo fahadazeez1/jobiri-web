@@ -4,18 +4,21 @@ import { Router, RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
-import { EMPTY, Subscription, firstValueFrom, retry, switchMap, takeWhile, timer } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, filter, firstValueFrom, merge, retry, switchMap, takeWhile, timer } from 'rxjs';
 import { InterviewStatus } from '../../core/models/interview-access.model';
 import { InterviewEvent } from '../../core/models/interview-event.model';
 import { errorText } from '../../core/services/api-error.interceptor';
 import { ApplicationFlowService } from '../../core/services/application-flow.service';
 import { ApplicationService } from '../../core/services/application.service';
+import { AttentionCheckService } from '../../core/services/attention-check.service';
 import { CandidateService } from '../../core/services/candidate.service';
 import { FaceCheckService, SECONDS_TO_NOTICE } from '../../core/services/face-check.service';
 import { HelperService } from '../../core/services/helper.service';
 import { InterviewRecorderService } from '../../core/services/interview-recorder.service';
 import { InterviewCallService, Speaker } from '../../core/services/interview-call.service';
 import { JobService } from '../../core/services/job.service';
+import { ScreenRecorderService } from '../../core/services/screen-recorder.service';
+import { WindowCheckService } from '../../core/services/window-check.service';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { PhoneRoom } from './phone-room/phone-room.component';
 
@@ -31,6 +34,10 @@ const FINAL: ReadonlySet<InterviewStatus> = new Set(['completed', 'interrupted',
 const CHECK_TEXTS: Record<string, string> = {
   'tab-switch': 'leaving this window',
   'multiple-faces': 'no face or more than one face on camera',
+  'looking-away': 'looking away from the screen often or for long',
+  'phone-visible': 'a phone in view',
+  'second-screen': 'a second screen',
+  'copy-paste': 'copying text',
   'second-voice': 'a second voice',
 };
 
@@ -47,7 +54,6 @@ const SLOW_SCORING = 'Scoring is taking longer than usual. Refresh this page in 
   styleUrl: './interview-room.component.scss',
   providers: [InterviewCallService],
   host: {
-    '(document:visibilitychange)': 'onVisibilityChange()',
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
 })
@@ -60,8 +66,11 @@ export class InterviewRoom {
   private readonly flow = inject(ApplicationFlowService);
   private readonly recorder = inject(InterviewRecorderService);
   private readonly faceCheck = inject(FaceCheckService);
+  private readonly attentionCheck = inject(AttentionCheckService);
+  private readonly windowCheck = inject(WindowCheckService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly call = inject(InterviewCallService);
+  protected readonly screenRecorder = inject(ScreenRecorderService);
 
   readonly jobId = input.required<string>();
 
@@ -76,7 +85,11 @@ export class InterviewRoom {
   protected readonly questionCount = computed(() => this.script().questions.length + 1);
   private readonly checks = computed(() => new Set(this.setup().integrityChecks));
   protected readonly checkText = computed(() => Object.keys(CHECK_TEXTS).filter((check) => this.checks().has(check)).map((check) => CHECK_TEXTS[check]).join(', '));
+  private readonly watchesAttention = computed(() => this.checks().has('looking-away') || this.checks().has('phone-visible'));
   protected readonly recorded = computed(() => this.jobService.recordsVideo(this.jobId()));
+  protected readonly screenRecorded = computed(() => this.jobService.recordsScreen(this.jobId()));
+  protected readonly screenReady = computed(() => !this.screenRecorded() || !!this.screenRecorder.sharing());
+  protected readonly screenError = signal('');
   protected readonly phase = signal<Phase>('setup');
   protected readonly joining = signal(false);
   protected readonly ending = signal(false);
@@ -115,6 +128,9 @@ export class InterviewRoom {
       if (this.draft().candidateId && !this.byPhone() && this.checks().has('multiple-faces')) {
         this.faceCheck.prepare().catch((error: unknown) => console.warn('The camera check did not load', error));
       }
+      if (this.draft().candidateId && !this.byPhone() && this.watchesAttention()) {
+        this.attentionCheck.prepare().catch((error: unknown) => console.warn('The attention check did not load', error));
+      }
     });
     const recording = new Set<MediaStreamTrack>();
     effect(() => {
@@ -128,18 +144,27 @@ export class InterviewRoom {
         this.recorder.addVoice(voice);
       });
     });
-    const watching = computed(() => this.phase() === 'live' && this.call.interviewerJoined() && this.checks().has('multiple-faces'));
+    const watching = computed(() => this.phase() === 'live' && this.call.interviewerJoined());
     toObservable(watching)
-      .pipe(switchMap((on) => (on ? this.faceCheck.watch(() => this.selfView()?.nativeElement) : EMPTY)), takeUntilDestroyed())
-      .subscribe({ next: (event) => this.report(event), error: (error: unknown) => console.warn('The camera check stopped', error) });
+      .pipe(switchMap((on) => (on ? this.cheatingEvents() : EMPTY)), takeUntilDestroyed())
+      .subscribe((event) => this.report(event));
+    this.screenRecorder.stopped$.pipe(filter(() => this.phase() === 'live'), takeUntilDestroyed()).subscribe(() => this.report('screen-share-stopped'));
     this.call.ended$.pipe(takeUntilDestroyed()).subscribe(() => this.waitForScore());
     this.destroyRef.onDestroy(() => {
       this.left = true;
       clearInterval(clock);
       this.stopPreview();
-      this.recorder.stop();
+      this.stopRecording();
       this.call.leave();
     });
+  }
+
+  protected async shareScreen(): Promise<void> {
+    this.screenError.set('');
+    this.screenError.set(await this.screenRecorder.share());
+    if (this.left) {
+      this.screenRecorder.stop();
+    }
   }
 
   protected async testDevices(): Promise<void> {
@@ -191,17 +216,31 @@ export class InterviewRoom {
     this.call.setVoice(this.voiceOn());
   }
 
-  protected onVisibilityChange(): void {
-    if (document.hidden && this.phase() === 'live') {
-      this.report('left-window');
-    }
-  }
-
   /** Closing the tab stops the interview, so the browser asks first. */
   protected onBeforeUnload(event: Event): void {
     if (this.phase() === 'live') {
       event.preventDefault();
     }
+  }
+
+  /** Every check HR turned on. If one breaks, the others go on. */
+  private cheatingEvents(): Observable<InterviewEvent> {
+    const video = () => this.selfView()?.nativeElement;
+    const checks = this.checks();
+    const events: Record<string, () => Observable<InterviewEvent>> = {
+      'tab-switch': () => this.windowCheck.leaves(),
+      'second-screen': () => this.windowCheck.secondScreen(),
+      'copy-paste': () => this.windowCheck.copies(),
+      'multiple-faces': () => merge(this.windowCheck.camera(() => this.stream()), this.faceCheck.watch(video)),
+    };
+    const running = Object.keys(events).filter((check) => checks.has(check)).map((check) => events[check]());
+    if (this.watchesAttention()) {
+      running.push(this.attentionCheck.watch(video, { gaze: checks.has('looking-away'), phone: checks.has('phone-visible') }));
+    }
+    return merge(...running.map((check) => check.pipe(catchError((error: unknown) => {
+      console.warn('A cheating check stopped', error);
+      return EMPTY;
+    }))));
   }
 
   private report(event: InterviewEvent): void {
@@ -233,6 +272,7 @@ export class InterviewRoom {
     if (this.recorded()) {
       this.recorder.start(access.interviewId, this.call.selfVideo());
     }
+    this.screenRecorder.start(access.interviewId);
     this.phase.set('live');
     this.joinTimer = timer(JOIN_LIMIT_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (!this.call.interviewerJoined()) {
@@ -246,8 +286,8 @@ export class InterviewRoom {
       return;
     }
     this.joinTimer?.unsubscribe();
-    this.recorder.stop();
     this.phase.set('scoring');
+    this.stopRecording();
     let last: InterviewStatus = 'live';
     timer(0, CHECK_EVERY_MS)
       .pipe(
@@ -278,10 +318,15 @@ export class InterviewRoom {
 
   private stopWith(problem: string): void {
     this.joinTimer?.unsubscribe();
-    this.recorder.stop();
+    this.stopRecording();
     this.call.leave();
     this.problem.set(problem);
     this.phase.set('problem');
+  }
+
+  private stopRecording(): void {
+    this.recorder.stop();
+    this.screenRecorder.stop();
   }
 
   private stopPreview(): void {

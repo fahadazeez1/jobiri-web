@@ -62,6 +62,11 @@
                 "glob": "face_detection{.js,_short*,_solution*}",
                 "input": "./node_modules/@mediapipe/face_detection/",
                 "output": "/face/"
+              },
+              {
+                "glob": "vision_wasm_internal.*",
+                "input": "./node_modules/@mediapipe/tasks-vision/wasm/",
+                "output": "/vision/"
               }
             ],
             "styles": [

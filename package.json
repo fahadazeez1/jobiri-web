@@ -19,6 +19,7 @@
     "@angular/router": "^22.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@mediapipe/face_detection": "^0.4.1646425229",
+    "@mediapipe/tasks-vision": "^1.4.0",
     "livekit-client": "^2.26.3",
     "ng-zorro-antd": "^22.2.1",
     "rxjs": "~7.8.0",

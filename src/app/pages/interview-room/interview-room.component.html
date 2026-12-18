@@ -36,9 +36,24 @@
       @if (recorded()) {
         <li><strong>This interview is recorded.</strong> The hiring team can watch your video and hear your voice.</li>
       }
+      @if (screenRecorded()) {
+        <li><strong>Your whole screen is recorded.</strong> Close private windows and messages first. Keep sharing until the interview ends.</li>
+      }
       <li>Your words are written down and scored by an AI. A person makes the final decision.</li>
     </ul>
-    <button nz-button nzType="primary" nzSize="large" nzBlock [disabled]="joining()" (click)="join()">
+    @if (screenRecorded()) {
+      <div class="share">
+        @if (screenRecorder.sharing()) {
+          <p class="ok"><nz-icon nzType="check-circle" /> Your screen is shared</p>
+        } @else {
+          <button nz-button nzSize="large" nzBlock (click)="shareScreen()"><nz-icon nzType="desktop" />Share your entire screen</button>
+        }
+        @if (screenError()) {
+          <p class="warn" role="alert">{{ screenError() }}</p>
+        }
+      </div>
+    }
+    <button nz-button nzType="primary" nzSize="large" nzBlock [disabled]="joining() || !screenReady()" (click)="join()">
       @if (joining()) {
         <app-dot-loader />
       } @else {
@@ -62,9 +77,12 @@
   <div class="room">
     <section class="stage">
       <div class="call-bar">
-        <span><i></i>{{ recorded() ? 'Recording' : 'Live' }}</span>
+        <span><i></i>{{ recorded() || screenRecorder.sharing() ? 'Recording' : 'Live' }}</span>
         <span class="num">{{ elapsed() }}</span>
       </div>
+      @if (!screenReady()) {
+        <p class="stopped" role="alert">You stopped sharing your screen. The hiring team will see this. You can still finish the interview.</p>
+      }
       <div class="ai" [class.talking]="call.speaker() === 'ai'">
         <div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
         <strong>AI interviewer</strong>

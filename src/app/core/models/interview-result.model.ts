@@ -17,5 +17,6 @@ export interface InterviewResult {
   checksNotRun?: string[];
   /** Null or missing when nothing was recorded. */
   recordingId?: string | null;
+  screenRecordingId?: string | null;
   summary: string;
 }

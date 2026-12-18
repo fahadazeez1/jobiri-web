@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, catchError, exhaustMap, map, timer } from 'rxjs';
+import { EMPTY, Observable, catchError, exhaustMap, timer } from 'rxjs';
 import { InterviewStatus } from '../models/interview-access.model';
 import { PhoneCall } from '../models/phone-call.model';
 import { SILENT } from './api-error.interceptor';
@@ -24,18 +24,20 @@ export class PhoneCallService {
     return this.http.post<PhoneCall>(`/api/candidates/${candidateId}/phone-call/arrival`, null, options);
   }
 
-  /** The latest call, checked every few seconds. Null when this person was never called. */
-  watch(candidateId: string): Observable<PhoneCall | null> {
-    return timer(0, CHECK_EVERY_MS).pipe(exhaustMap(() => this.latest(candidateId).pipe(catchError(() => EMPTY))));
+  /** Every call to this person, newest first, checked every few seconds. */
+  watch(candidateId: string): Observable<PhoneCall[]> {
+    const options = { context: new HttpContext().set(SILENT, true) };
+    return timer(0, CHECK_EVERY_MS).pipe(
+      exhaustMap(() => this.http.get<PhoneCall[]>(`/api/candidates/${candidateId}/phone-call`, options).pipe(catchError(() => EMPTY))),
+    );
   }
 
   isBusy(call: PhoneCall | null): boolean {
     return !!call && BUSY.has(call.status);
   }
 
-  private latest(candidateId: string): Observable<PhoneCall | null> {
-    return this.http
-      .get<{ call: PhoneCall | null }>(`/api/candidates/${candidateId}/phone-call`, { context: new HttpContext().set(SILENT, true) })
-      .pipe(map(({ call }) => call));
+  /** Puts a call that just started on top of the list. */
+  withCall(calls: PhoneCall[], call: PhoneCall): PhoneCall[] {
+    return [call, ...calls.filter(({ interviewId }) => interviewId !== call.interviewId)];
   }
 }

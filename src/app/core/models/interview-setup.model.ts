@@ -14,4 +14,6 @@ export interface InterviewSetup {
   integrityChecks: string[];
   /** Missing means on. */
   recordVideo?: boolean;
+  /** Missing means off. */
+  recordScreen?: boolean;
 }

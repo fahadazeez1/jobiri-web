@@ -20,7 +20,7 @@ export class ConstantExtension {
   static readonly STRONG_SCORE = 8;
   static readonly AVERAGE_SCORE = 7;
   static readonly DEMO_OTP = '123456';
-  static readonly SERVER_DOWN = 'The server did not answer. Check that the Jobiri backend is running, then try again.';
+  static readonly SERVER_DOWN = 'The server did not answer. Check that the backend is running, then try again.';
   static readonly OTP_LENGTH = 6;
   static readonly MAX_RESUME_MB = 5;
   static readonly MIN_RESUME_CHARS = 80;

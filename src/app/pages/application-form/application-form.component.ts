@@ -50,9 +50,9 @@ export class ApplicationForm {
     if (this.hasInterview() && this.jobService.interviewMode(this.jobId()) === 'phone') {
       return `The AI calls me on ${this.draft().phone} as soon as I continue. The call is not recorded.`;
     }
-    return this.jobService.recordsVideo(this.jobId())
-      ? 'The interview is recorded, and the hiring team can watch the video and hear my voice.'
-      : 'The interview is not recorded.';
+    const video = this.jobService.recordsVideo(this.jobId()) ? 'The interview is recorded, and the hiring team can watch the video and hear my voice.' : '';
+    const screen = this.jobService.recordsScreen(this.jobId()) ? 'I share my whole screen, and the hiring team can watch it later.' : '';
+    return [video, screen].filter(Boolean).join(' ') || 'The interview is not recorded.';
   });
   protected readonly loading = signal(false);
   protected readonly resumeError = signal('');

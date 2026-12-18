@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { finalize } from 'rxjs';
@@ -9,6 +10,7 @@ import { ApplicationService } from '../../core/services/application.service';
 import { CandidateService } from '../../core/services/candidate.service';
 import { HelperService } from '../../core/services/helper.service';
 import { JobService } from '../../core/services/job.service';
+import { WindowCheckService } from '../../core/services/window-check.service';
 import { DotLoader } from '../../shared/dot-loader/dot-loader.component';
 import { NextStep } from '../../shared/next-step/next-step.component';
 import { PasteGuard, PasteGuardEvent } from '../../shared/paste-guard/paste-guard.directive';
@@ -21,7 +23,6 @@ type Phase = 'intro' | 'running' | 'result';
   imports: [RouterLink, NzButtonModule, DotLoader, NextStep, PasteGuard, ScoreBadge],
   templateUrl: './assessment.component.html',
   styleUrl: './assessment.component.scss',
-  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class Assessment {
   private readonly helper = inject(HelperService);
@@ -54,6 +55,7 @@ export class Assessment {
   constructor() {
     const timer = setInterval(() => this.tick(), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(WindowCheckService).leaves().pipe(takeUntilDestroyed()).subscribe(() => this.onLeft());
   }
 
   protected choose(option: number): void {
@@ -111,8 +113,8 @@ export class Assessment {
     this.applicationService.addFlag({ time, label, detail: `Test: ${characters} characters, starting with "${sample}"` });
   }
 
-  protected onVisibilityChange(): void {
-    if (document.hidden && this.phase() === 'running' && this.checks().has('tab-switch')) {
+  private onLeft(): void {
+    if (this.phase() === 'running' && this.checks().has('tab-switch')) {
       this.applicationService.update({ tabSwitches: this.draft().tabSwitches + 1 });
     }
   }
